@@ -206,7 +206,7 @@ function renderSidebar() {
         return `<div class="data-row ${v}"><i class="swatch" style="--sw:${safeColor(d.color)}"></i><button class="data-name" data-data="${esc(d.id)}" title="Свойства данных">${esc(d.name)}</button><button class="iconbtn" data-visible="${esc(d.id)}" title="${visible[v][1]} · изменить видимость" aria-label="${esc(d.name)}. ${visible[v][1]}. Изменить видимость">${icon(visible[v][0], 14)}</button></div>`;
       })
       .join('')}</section>
-    </div><div class="sidebar-bottom"><button class="nav-row" data-action="help">${icon('help', 16)}Управление схемой</button></div>`;
+    </div><div class="sidebar-bottom"><button class="nav-row" data-action="examples">${icon('folder', 16)}Примеры проектов</button><button class="nav-row" data-action="help">${icon('help', 16)}Управление схемой</button></div>`;
 }
 function renderHeader() {
   const p = proc();
@@ -653,6 +653,42 @@ async function wiki() {
     },
   );
 }
+const examples = [
+  { id: 'construction-finance', name: 'Финансовый контроль строительства', summary: 'От сметы и актов корпуса Б до прогноза в 131 млн ₽. Проследите, почему бюджет превышен на 5 млн ₽, а на ближайшую оплату требуется ещё 3 млн ₽.' },
+  { id: 'concrete-acceptance', name: 'Приёмка бетонных работ', summary: 'От чертежа плиты П2 до комплекта ИД-Б17. Проследите 72 м³ бетона по восьми накладным, двум сериям образцов и протоколу Л-41.' },
+  { id: 'order', name: 'Обработка заказа', summary: 'Короткий пример. Заявка превращается в подтверждённый заказ и передаётся на склад.' },
+];
+async function loadExample(id) {
+  if (id === 'order') return demo();
+  const response = await fetch('/examples/' + id + '.json');
+  if (!response.ok) throw new Error('Не удалось загрузить пример проекта.');
+  return response.json();
+}
+function chooseExample() {
+  forms.modal('Примеры проектов',
+    `<div class="field"><label for="exampleChoice">Пример</label><select id="exampleChoice" name="example" aria-describedby="exampleSummary">${options(examples, examples[0].id)}</select></div>
+     <p id="exampleSummary"></p><p class="notice">Открытие примера заменит текущий общий проект. Перед заменой можно скачать его JSON. В этой вкладке замену можно отменить через Ctrl+Z.</p>
+     ${button('json', 'Скачать текущий проект', 'export', 'small')}`,
+    async form => {
+      const select = form.elements.example;
+      const version = state.version, previous = state.project, id = select.value;
+      const example = await loadExample(id);
+      await api('validate', { project: example });
+      if (!select.isConnected || !$('dialog').open || select.value !== id) return false;
+      if (state.conflict || previous !== state.project || version !== state.version)
+        throw new Error('Проект изменился. Проверьте состояние сохранения и откройте пример снова.');
+      change(() => { state.project = example; });
+      switchProcess(example.processes[0].id);
+      diagram.fit();
+    },
+    { save: 'Заменить проект примером', onReady: form => {
+      const select = form.elements.example;
+      const describe = () => { $('exampleSummary').textContent = examples.find(x => x.id === select.value).summary; };
+      select.onchange = describe;
+      describe();
+    } },
+  );
+}
 function help() {
   forms.modal(
     'Управление схемой',
@@ -708,6 +744,7 @@ const actions = {
   about: () =>
     forms.modal('OpenProcess', '<p>Редактор процессов и маршрутов данных для локальной сети.</p>'),
   help,
+  examples: chooseExample,
   project: () => forms.project(),
   'add-process': () => forms.process(),
   'add-data': () => forms.dataset(),
@@ -959,7 +996,7 @@ async function init() {
     state.status = status;
     if (r.project) accept(r);
     else {
-      state.project = demo();
+      state.project = await loadExample('construction-finance');
       state.processId = proc().id;
       state.revision = r.revision;
       state.version++;

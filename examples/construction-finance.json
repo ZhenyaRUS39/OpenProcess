@@ -1,0 +1,1566 @@
+{
+  "version": 1,
+  "name": "Корпус Б · Финансовый контроль строительства",
+  "datasets": [
+    {
+      "id": "fin-estimate",
+      "name": "Базовая смета",
+      "color": "#5169a9"
+    },
+    {
+      "id": "fin-changes",
+      "name": "Реестр изменений бюджета",
+      "color": "#5169a9"
+    },
+    {
+      "id": "fin-limit",
+      "name": "Лимит бюджета",
+      "color": "#5169a9"
+    },
+    {
+      "id": "fin-contracts",
+      "name": "Подписанные договоры",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-amend",
+      "name": "Допсоглашения",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-obligation",
+      "name": "Договорные обязательства",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-acts",
+      "name": "Реестр актов за месяц",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-log",
+      "name": "Ведомость объёмов ПТО",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-checked",
+      "name": "Сверенные строки актов",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-repeat",
+      "name": "Строки на уточнение",
+      "color": "#a15e58"
+    },
+    {
+      "id": "fin-cleared",
+      "name": "Акты без дублей",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-period",
+      "name": "Принято за ноябрь",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-prior",
+      "name": "Принято до ноября",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-actual",
+      "name": "Принято накопительно",
+      "color": "#967440"
+    },
+    {
+      "id": "fin-bank",
+      "name": "Банковская выписка",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-paid",
+      "name": "Оплачено по актам",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-due",
+      "name": "Долг по принятым работам",
+      "color": "#a15e58"
+    },
+    {
+      "id": "fin-cash",
+      "name": "Доступные средства",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-short",
+      "name": "Потребность в финансировании",
+      "color": "#a15e58"
+    },
+    {
+      "id": "fin-schedule",
+      "name": "Платёжный календарь",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-balance",
+      "name": "Остаток по договорам",
+      "color": "#3e8577"
+    },
+    {
+      "id": "fin-tender",
+      "name": "Оценка незаконтрактованных работ",
+      "color": "#5169a9"
+    },
+    {
+      "id": "fin-risk",
+      "name": "Оценка открытых рисков",
+      "color": "#a15e58"
+    },
+    {
+      "id": "fin-forecast",
+      "name": "Прогноз итоговой стоимости",
+      "color": "#875a92"
+    },
+    {
+      "id": "fin-delta",
+      "name": "Отклонение от бюджета",
+      "color": "#a15e58"
+    },
+    {
+      "id": "fin-decision",
+      "name": "Решение комитета",
+      "color": "#875a92"
+    }
+  ],
+  "processes": [
+    {
+      "id": "fin-basis",
+      "name": "1. Бюджет и договоры",
+      "description": "Учебный объект «Корпус Б». Срез на 30 ноября. Суммы по одному пакету работ приведены в млн ₽ без НДС.",
+      "sections": [
+        {
+          "id": "fin-plan",
+          "name": "Планово-экономический отдел",
+          "color": "#5169a9"
+        },
+        {
+          "id": "fin-contract",
+          "name": "Договорной отдел",
+          "color": "#3e8577"
+        },
+        {
+          "id": "fin-baseclose",
+          "name": "Финансовый контроль",
+          "color": "#875a92"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "fin-budget-start",
+          "name": "Зафиксировать смету",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 40,
+          "y": 75,
+          "section": "fin-plan",
+          "inputs": [],
+          "outputs": [
+            "fin-estimate"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Сметчик фиксирует базовую стоимость строительного пакета корпуса Б в сумме 120 млн ₽ без НДС. Для всех остальных регистров используется тот же код пакета."
+        },
+        {
+          "id": "fin-record-change",
+          "name": "Разобрать изменения",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 40,
+          "y": 310,
+          "section": "fin-plan",
+          "inputs": [],
+          "outputs": [
+            "fin-changes"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПЭО регистрирует два изменения. Комитет согласовал увеличение на 6 млн ₽. Заявка ещё на 2 млн ₽ находится на рассмотрении."
+        },
+        {
+          "id": "fin-budget",
+          "name": "Обновить лимит",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 372,
+          "y": 192.5,
+          "section": "fin-plan",
+          "inputs": [
+            "fin-estimate",
+            "fin-changes"
+          ],
+          "outputs": [
+            "fin-limit"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Экономист добавляет к смете только утверждённое изменение. Лимит на дату среза равен 120 + 6 = 126 млн ₽."
+        },
+        {
+          "id": "fin-register",
+          "name": "Собрать договоры",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 40,
+          "y": 568.5,
+          "section": "fin-contract",
+          "inputs": [],
+          "outputs": [
+            "fin-contracts",
+            "fin-amend"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Договорной отдел выгружает подписанные договоры на 96 млн ₽ и действующие допсоглашения на 4 млн ₽ по тому же пакету."
+        },
+        {
+          "id": "fin-commit",
+          "name": "Посчитать обязательства",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 372,
+          "y": 568.5,
+          "section": "fin-contract",
+          "inputs": [
+            "fin-contracts",
+            "fin-amend"
+          ],
+          "outputs": [
+            "fin-obligation"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Специалист сверяет номера договоров, исключает расторгнутые редакции и получает сумму подписанных обязательств 96 + 4 = 100 млн ₽."
+        },
+        {
+          "id": "fin-basis-out",
+          "name": "Передать базу периода",
+          "kind": "output",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 704,
+          "y": 333.5,
+          "section": "fin-baseclose",
+          "inputs": [
+            "fin-limit",
+            "fin-obligation"
+          ],
+          "outputs": [
+            "fin-limit",
+            "fin-obligation"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Контролёр закрывает снимок исходных показателей. Лимит и обязательства передаются раздельно для последующей сверки.",
+          "rules": [
+            {
+              "input": "fin-limit",
+              "output": "fin-limit"
+            },
+            {
+              "input": "fin-obligation",
+              "output": "fin-obligation"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "fin-budget-start-to-budget",
+          "from": "fin-budget-start",
+          "to": "fin-budget",
+          "data": [
+            "fin-estimate"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-record-change-to-budget",
+          "from": "fin-record-change",
+          "to": "fin-budget",
+          "data": [
+            "fin-changes"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-register-to-commit",
+          "from": "fin-register",
+          "to": "fin-commit",
+          "data": [
+            "fin-contracts",
+            "fin-amend"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "fin-budget-to-basis-out",
+          "from": "fin-budget",
+          "to": "fin-basis-out",
+          "data": [
+            "fin-limit"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-commit-to-basis-out",
+          "from": "fin-commit",
+          "to": "fin-basis-out",
+          "data": [
+            "fin-obligation"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "fin-basis-note",
+          "x": 710,
+          "y": 65,
+          "style": "note",
+          "text": "Корпус Б. Срез на 30 ноября. Все суммы в млн ₽ без НДС."
+        }
+      ]
+    },
+    {
+      "id": "fin-certification",
+      "name": "2. Акты и фактическая стоимость",
+      "description": "Сверка суммы актирования с подтверждёнными объёмами, разрешение дубля и перенос в накопительный регистр.",
+      "sections": [
+        {
+          "id": "fin-primary",
+          "name": "Подрядчик и ПТО",
+          "color": "#967440"
+        },
+        {
+          "id": "fin-review",
+          "name": "Проверка актирования",
+          "color": "#5169a9"
+        },
+        {
+          "id": "fin-accrual",
+          "name": "Закрытие месяца",
+          "color": "#875a92"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "fin-acts-in",
+          "name": "Получить реестр актов",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 40,
+          "y": 75,
+          "section": "fin-primary",
+          "inputs": [],
+          "outputs": [
+            "fin-acts"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Подрядчик передаёт ноябрьский реестр на 13,2 млн ₽. Ключ строки состоит из номера акта, позиции сметы и участка."
+        },
+        {
+          "id": "fin-pto",
+          "name": "Подтвердить объёмы",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 40,
+          "y": 310,
+          "section": "fin-primary",
+          "inputs": [],
+          "outputs": [
+            "fin-log"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО сверяет журнал выполненных работ с ведомостью замеров. Подтверждённые объёмы по договорным ценам составляют 12 млн ₽."
+        },
+        {
+          "id": "fin-check",
+          "name": "Сопоставить строки",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 372,
+          "y": 192.5,
+          "section": "fin-review",
+          "inputs": [
+            "fin-acts",
+            "fin-log",
+            "fin-obligation"
+          ],
+          "outputs": [
+            "fin-checked"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Инженер ПТО сверяет акт с договорными расценками и подтверждённым объёмом. Повторное предъявление одной позиции даёт разницу 1,2 млн ₽."
+        },
+        {
+          "id": "fin-gate",
+          "name": "Есть расхождения?",
+          "kind": "step",
+          "bpmnType": "exclusive",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 704,
+          "y": 192.5,
+          "section": "fin-review",
+          "inputs": [
+            "fin-checked"
+          ],
+          "outputs": [
+            "fin-repeat",
+            "fin-cleared"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Контролёр передаёт совпавший реестр на закрытие. При расхождении передаёт строки с номерами актов подрядчику."
+        },
+        {
+          "id": "fin-fix",
+          "name": "Снять повторную строку",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 1036,
+          "y": 310,
+          "section": "fin-review",
+          "inputs": [
+            "fin-repeat"
+          ],
+          "outputs": [
+            "fin-cleared"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Подрядчик предоставляет исправленную редакцию. ПТО повторно сверяет объёмы и подписывает акты на 13,2 − 1,2 = 12 млн ₽."
+        },
+        {
+          "id": "fin-cert",
+          "name": "Закрыть акты месяца",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1368,
+          "y": 192.5,
+          "section": "fin-accrual",
+          "inputs": [
+            "fin-cleared"
+          ],
+          "outputs": [
+            "fin-period"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Бухгалтер включает подписанные строки в факт ноября. Акты без замечаний и исправленные акты проходят один этап регистрации."
+        },
+        {
+          "id": "fin-prior-in",
+          "name": "Взять прошлый факт",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1368,
+          "y": 451,
+          "section": "fin-accrual",
+          "inputs": [],
+          "outputs": [
+            "fin-prior"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Из закрытого регистра за октябрь бухгалтер берёт стоимость ранее принятых работ, 48 млн ₽."
+        },
+        {
+          "id": "fin-actual-out",
+          "name": "Передать факт работ",
+          "kind": "output",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1700,
+          "y": 310,
+          "section": "fin-accrual",
+          "inputs": [
+            "fin-period",
+            "fin-prior"
+          ],
+          "outputs": [
+            "fin-actual"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Стоимость принятых работ на 30 ноября составляет 48 + 12 = 60 млн ₽. Это сумма актирования к дате среза."
+        },
+        {
+          "id": "fin-contract-in",
+          "name": "Принять реестр договоров",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 40,
+          "y": 605,
+          "section": "fin-primary",
+          "inputs": [
+            "fin-obligation"
+          ],
+          "outputs": [
+            "fin-obligation"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО получает из договорного отдела состав подписанных договоров и допсоглашений на 100 млн ₽. Для сверки использует договор и расценку каждой позиции."
+        }
+      ],
+      "edges": [
+        {
+          "id": "fin-acts-in-to-check",
+          "from": "fin-acts-in",
+          "to": "fin-check",
+          "data": [
+            "fin-acts"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-pto-to-check",
+          "from": "fin-pto",
+          "to": "fin-check",
+          "data": [
+            "fin-log"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-check-to-gate",
+          "from": "fin-check",
+          "to": "fin-gate",
+          "data": [
+            "fin-checked"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "fin-gate-to-cert",
+          "from": "fin-gate",
+          "to": "fin-cert",
+          "data": [
+            "fin-cleared"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#967440",
+          "fromPort": {
+            "side": "right",
+            "t": 0.333
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          },
+          "name": "Без замечаний",
+          "condition": "Все позиции подтверждены"
+        },
+        {
+          "id": "fin-gate-to-fix",
+          "from": "fin-gate",
+          "to": "fin-fix",
+          "data": [
+            "fin-repeat"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#967440",
+          "fromPort": {
+            "side": "right",
+            "t": 0.667
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          },
+          "name": "На уточнение",
+          "condition": "Есть неподтверждённая или повторная позиция"
+        },
+        {
+          "id": "fin-fix-to-cert",
+          "from": "fin-fix",
+          "to": "fin-cert",
+          "data": [
+            "fin-cleared"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          },
+          "name": "После сверки"
+        },
+        {
+          "id": "fin-cert-to-actual-out",
+          "from": "fin-cert",
+          "to": "fin-actual-out",
+          "data": [
+            "fin-period"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-prior-in-to-actual-out",
+          "from": "fin-prior-in",
+          "to": "fin-actual-out",
+          "data": [
+            "fin-prior"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-contract-in-to-check",
+          "from": "fin-contract-in",
+          "to": "fin-check",
+          "data": [
+            "fin-obligation"
+          ],
+          "color": "#738398",
+          "style": "orthogonal",
+          "width": 2,
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.85
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "fin-certification-note",
+          "x": 1370,
+          "y": 10,
+          "style": "note",
+          "text": "13,2 заявлено. После сверки в факт ноября вошло 12 млн ₽."
+        }
+      ]
+    },
+    {
+      "id": "fin-treasury",
+      "name": "3. Оплаты и платёжный календарь",
+      "description": "Сверка факта оплаты отдельно от стоимости принятой работы. В данном примере все включённые платежи погашают акты, удержания и авансы отсутствуют.",
+      "sections": [
+        {
+          "id": "fin-cashin",
+          "name": "Исходные регистры",
+          "color": "#3e8577"
+        },
+        {
+          "id": "fin-recon",
+          "name": "Сверка расчётов",
+          "color": "#5169a9"
+        },
+        {
+          "id": "fin-fund",
+          "name": "Планирование выплат",
+          "color": "#875a92"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "fin-bank-in",
+          "name": "Загрузить выписку",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 40,
+          "y": 75,
+          "section": "fin-cashin",
+          "inputs": [],
+          "outputs": [
+            "fin-bank"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Казначей отбирает платежи корпуса Б. До ноября перечислено 40 млн ₽, в ноябре ещё 10 млн ₽. Все суммы приведены к той же базе без НДС."
+        },
+        {
+          "id": "fin-match",
+          "name": "Разнести оплаты",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 372,
+          "y": 75,
+          "section": "fin-cashin",
+          "inputs": [
+            "fin-bank"
+          ],
+          "outputs": [
+            "fin-paid"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Казначей связывает платежи с номерами договора и акта. Оплачено по принятым работам 40 + 10 = 50 млн ₽."
+        },
+        {
+          "id": "fin-accepted-in",
+          "name": "Получить факт работ",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 372,
+          "y": 310,
+          "section": "fin-cashin",
+          "inputs": [
+            "fin-actual"
+          ],
+          "outputs": [
+            "fin-actual"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Бухгалтер получает из процесса закрытия актов накопительную сумму 60 млн ₽."
+        },
+        {
+          "id": "fin-debt",
+          "name": "Определить долг",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 704,
+          "y": 192.5,
+          "section": "fin-recon",
+          "inputs": [
+            "fin-actual",
+            "fin-paid"
+          ],
+          "outputs": [
+            "fin-due"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Бухгалтер рассчитывает долг по подписанным актам. Из 60 млн ₽ погашено 50 млн ₽, к оплате остаётся 10 млн ₽."
+        },
+        {
+          "id": "fin-money",
+          "name": "Проверить ликвидность",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 704,
+          "y": 462.75,
+          "section": "fin-recon",
+          "inputs": [],
+          "outputs": [
+            "fin-cash"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Казначей подтверждает 7 млн ₽, доступных на ближайшую дату оплаты, после резервирования средств по другим объектам."
+        },
+        {
+          "id": "fin-need",
+          "name": "Рассчитать потребность",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1036,
+          "y": 310,
+          "section": "fin-fund",
+          "inputs": [
+            "fin-due",
+            "fin-cash"
+          ],
+          "outputs": [
+            "fin-short"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Казначей сопоставляет срок погашения с остатком денег. Дополнительное финансирование равно max(10 − 7, 0) = 3 млн ₽."
+        },
+        {
+          "id": "fin-calendar-out",
+          "name": "Передать календарь",
+          "kind": "output",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1368,
+          "y": 192.5,
+          "section": "fin-fund",
+          "inputs": [
+            "fin-due",
+            "fin-short"
+          ],
+          "outputs": [
+            "fin-schedule"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Казначей направляет комитету график погашения долга 10 млн ₽ и заявку на пополнение в 3 млн ₽. Выплаты учитываются в плане ликвидности."
+        }
+      ],
+      "edges": [
+        {
+          "id": "fin-bank-in-to-match",
+          "from": "fin-bank-in",
+          "to": "fin-match",
+          "data": [
+            "fin-bank"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "fin-match-to-debt",
+          "from": "fin-match",
+          "to": "fin-debt",
+          "data": [
+            "fin-paid"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-accepted-in-to-debt",
+          "from": "fin-accepted-in",
+          "to": "fin-debt",
+          "data": [
+            "fin-actual"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-debt-to-need",
+          "from": "fin-debt",
+          "to": "fin-need",
+          "data": [
+            "fin-due"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.667
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-money-to-need",
+          "from": "fin-money",
+          "to": "fin-need",
+          "data": [
+            "fin-cash"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-need-to-calendar-out",
+          "from": "fin-need",
+          "to": "fin-calendar-out",
+          "data": [
+            "fin-short"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-debt-to-calendar-out",
+          "from": "fin-debt",
+          "to": "fin-calendar-out",
+          "data": [
+            "fin-due"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.333
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "fin-treasury-note",
+          "x": 1040,
+          "y": 25,
+          "style": "note",
+          "text": "Долг — 10 млн ₽. На дату платежа доступно 7 млн ₽."
+        }
+      ]
+    },
+    {
+      "id": "fin-outlook",
+      "name": "4. Прогноз и решение комитета",
+      "description": "Сводный прогноз полной стоимости на завершение строительства и решение о финансировании.",
+      "sections": [
+        {
+          "id": "fin-model",
+          "name": "Исходные регистры",
+          "color": "#5169a9"
+        },
+        {
+          "id": "fin-remaining",
+          "name": "Стоимость до завершения",
+          "color": "#3e8577"
+        },
+        {
+          "id": "fin-close",
+          "name": "Инвестиционный комитет",
+          "color": "#875a92"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "fin-target-in",
+          "name": "Получить базу периода",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 40,
+          "y": 75,
+          "section": "fin-model",
+          "inputs": [
+            "fin-limit",
+            "fin-obligation"
+          ],
+          "outputs": [
+            "fin-limit",
+            "fin-obligation"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Экономист получает лимит 126 млн ₽ и обязательства 100 млн ₽.",
+          "rules": [
+            {
+              "input": "fin-limit",
+              "output": "fin-limit"
+            },
+            {
+              "input": "fin-obligation",
+              "output": "fin-obligation"
+            }
+          ]
+        },
+        {
+          "id": "fin-cost-in",
+          "name": "Получить актирование",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 40,
+          "y": 310,
+          "section": "fin-model",
+          "inputs": [
+            "fin-actual"
+          ],
+          "outputs": [
+            "fin-actual"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Экономист принимает фактическую стоимость по актам 60 млн ₽."
+        },
+        {
+          "id": "fin-remaining-cost",
+          "name": "Вычесть принятые работы",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 372,
+          "y": 192.5,
+          "section": "fin-remaining",
+          "inputs": [
+            "fin-obligation",
+            "fin-actual"
+          ],
+          "outputs": [
+            "fin-balance"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Остаток подписанных обязательств равен 100 − 60 = 40 млн ₽. Акты ноября входят в 60 млн ₽ один раз."
+        },
+        {
+          "id": "fin-unlet",
+          "name": "Оценить будущие закупки",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 372,
+          "y": 427.5,
+          "section": "fin-remaining",
+          "inputs": [],
+          "outputs": [
+            "fin-tender"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Снабжение оценивает незаконтрактованные работы по ведомости оставшихся объёмов и коммерческим предложениям в 25 млн ₽."
+        },
+        {
+          "id": "fin-risks",
+          "name": "Оценить открытые риски",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 372,
+          "y": 662.5,
+          "section": "fin-remaining",
+          "inputs": [],
+          "outputs": [
+            "fin-risk"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Риск-менеджер оценивает ожидаемые дополнительные затраты по рискам вне сметы закупок в 6 млн ₽. В оценках оставшихся работ эти суммы ещё не учтены."
+        },
+        {
+          "id": "fin-eac",
+          "name": "Собрать прогноз",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 704,
+          "y": 380.5,
+          "section": "fin-remaining",
+          "inputs": [
+            "fin-actual",
+            "fin-balance",
+            "fin-tender",
+            "fin-risk"
+          ],
+          "outputs": [
+            "fin-forecast"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Прогноз полной стоимости равен 60 млн ₽ принятых работ + 40 млн ₽ остатка договоров + 25 млн ₽ будущих закупок + 6 млн ₽ риска = 131 млн ₽."
+        },
+        {
+          "id": "fin-variance",
+          "name": "Сравнить с лимитом",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1036,
+          "y": 192.5,
+          "section": "fin-close",
+          "inputs": [
+            "fin-forecast",
+            "fin-limit"
+          ],
+          "outputs": [
+            "fin-delta"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПЭО сравнивает прогноз 131 млн ₽ с утверждённым лимитом 126 млн ₽. Превышение составляет 5 млн ₽, или 3,97% от лимита."
+        },
+        {
+          "id": "fin-calendar-in",
+          "name": "Получить график оплат",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1036,
+          "y": 474.5,
+          "section": "fin-close",
+          "inputs": [
+            "fin-schedule"
+          ],
+          "outputs": [
+            "fin-schedule"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Комитет получает из казначейства дату погашения долга и потребность в 3 млн ₽ для ближайшего платежа."
+        },
+        {
+          "id": "fin-decision",
+          "name": "Зафиксировать решение",
+          "kind": "output",
+          "bpmnType": "end",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 1368,
+          "y": 310,
+          "section": "fin-close",
+          "inputs": [
+            "fin-delta",
+            "fin-schedule"
+          ],
+          "outputs": [
+            "fin-decision"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Комитет поручает проработать сокращение затрат на 5 млн ₽ и согласует пополнение на 3 млн ₽ к дате оплаты. Решение по ликвидности регистрируется отдельно от изменения бюджета."
+        }
+      ],
+      "edges": [
+        {
+          "id": "fin-target-in-to-remaining-cost",
+          "from": "fin-target-in",
+          "to": "fin-remaining-cost",
+          "data": [
+            "fin-obligation"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.333
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-cost-in-to-remaining-cost",
+          "from": "fin-cost-in",
+          "to": "fin-remaining-cost",
+          "data": [
+            "fin-actual"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.333
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-cost-in-to-eac",
+          "from": "fin-cost-in",
+          "to": "fin-eac",
+          "data": [
+            "fin-actual"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.667
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.4
+          }
+        },
+        {
+          "id": "fin-remaining-cost-to-eac",
+          "from": "fin-remaining-cost",
+          "to": "fin-eac",
+          "data": [
+            "fin-balance"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.2
+          }
+        },
+        {
+          "id": "fin-unlet-to-eac",
+          "from": "fin-unlet",
+          "to": "fin-eac",
+          "data": [
+            "fin-tender"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.6
+          }
+        },
+        {
+          "id": "fin-risks-to-eac",
+          "from": "fin-risks",
+          "to": "fin-eac",
+          "data": [
+            "fin-risk"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.8
+          }
+        },
+        {
+          "id": "fin-eac-to-variance",
+          "from": "fin-eac",
+          "to": "fin-variance",
+          "data": [
+            "fin-forecast"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "fin-target-in-to-variance",
+          "from": "fin-target-in",
+          "to": "fin-variance",
+          "data": [
+            "fin-limit"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.667
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-variance-to-decision",
+          "from": "fin-variance",
+          "to": "fin-decision",
+          "data": [
+            "fin-delta"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "fin-calendar-in-to-decision",
+          "from": "fin-calendar-in",
+          "to": "fin-decision",
+          "data": [
+            "fin-schedule"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "fin-outlook-note",
+          "x": 1380,
+          "y": 15,
+          "style": "note",
+          "text": "131 млн ₽ прогноз против 126 млн ₽ бюджета."
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "fin-basis-out-handoff-target-in",
+      "fromProcess": "fin-basis",
+      "fromNode": "fin-basis-out",
+      "toProcess": "fin-outlook",
+      "toNode": "fin-target-in",
+      "data": [
+        "fin-limit",
+        "fin-obligation"
+      ]
+    },
+    {
+      "id": "fin-actual-out-handoff-accepted-in",
+      "fromProcess": "fin-certification",
+      "fromNode": "fin-actual-out",
+      "toProcess": "fin-treasury",
+      "toNode": "fin-accepted-in",
+      "data": [
+        "fin-actual"
+      ]
+    },
+    {
+      "id": "fin-actual-out-handoff-cost-in",
+      "fromProcess": "fin-certification",
+      "fromNode": "fin-actual-out",
+      "toProcess": "fin-outlook",
+      "toNode": "fin-cost-in",
+      "data": [
+        "fin-actual"
+      ]
+    },
+    {
+      "id": "fin-calendar-out-handoff-calendar-in",
+      "fromProcess": "fin-treasury",
+      "fromNode": "fin-calendar-out",
+      "toProcess": "fin-outlook",
+      "toNode": "fin-calendar-in",
+      "data": [
+        "fin-schedule"
+      ]
+    },
+    {
+      "id": "fin-basis-to-certification",
+      "fromProcess": "fin-basis",
+      "fromNode": "fin-basis-out",
+      "toProcess": "fin-certification",
+      "toNode": "fin-contract-in",
+      "data": [
+        "fin-obligation"
+      ]
+    }
+  ]
+}

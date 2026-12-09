@@ -84,6 +84,50 @@ try {
   };
   await page.goto(origin);
   await page.waitForSelector('.op-node');
+  const finance = await stored();
+  assert.equal(finance.name, 'Корпус Б · Финансовый контроль строительства');
+  assert.equal(finance.processes.length, 4);
+  if (process.env.OPENPROCESS_FINANCE_SCREENSHOT)
+    await page.screenshot({ path: process.env.OPENPROCESS_FINANCE_SCREENSHOT });
+  await action('examples');
+  await page.getByLabel('Пример', { exact: true }).selectOption('concrete-acceptance');
+  await action('close-dialog');
+  assert.equal((await stored()).name, finance.name);
+  await action('examples');
+  await page.getByLabel('Пример', { exact: true }).selectOption('concrete-acceptance');
+  await saveDialog();
+  await page.getByRole('heading', { name: '1. Подготовка захватки' }).waitFor();
+  const concrete = await stored();
+  assert.equal(concrete.processes.length, 3);
+  if (process.env.OPENPROCESS_CONCRETE_SCREENSHOT) {
+    await page.locator('[data-process="qc-placing"]').click();
+    await page.getByRole('heading', { name: '2. Поставки, укладка и образцы' }).waitFor();
+    await page.screenshot({ path: process.env.OPENPROCESS_CONCRETE_SCREENSHOT });
+  }
+  await page.reload();
+  await page.getByRole('heading', { name: '1. Подготовка захватки' }).waitFor();
+  for (const [sample, pid, node, data, sources] of [
+    [finance, 'fin-outlook', 'fin-decision', 'fin-decision', ['fin-budget-start', 'fin-acts-in', 'fin-bank-in', 'fin-risks']],
+    [concrete, 'qc-accept', 'qc-accept-out', 'qc-archive', ['qc-drawing', 'qc-delivery', 'qc-label', 'qc-test']],
+  ]) {
+    const reply = await fetch(origin + '/api/trace', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: sample, processId: pid, nodeId: node, dataId: data, direction: 'upstream' }),
+    });
+    assert.equal(reply.status, 200);
+    const trace = await reply.json();
+    for (const id of sources) assert.ok(trace.nodes.includes(id), id);
+    assert.equal(new Set(trace.steps.map(s => s.processId)).size, sample.processes.length);
+  }
+  await action('examples');
+  await page.getByLabel('Пример', { exact: true }).selectOption('order');
+  await saveDialog();
+  await page.getByRole('heading', { name: 'Обработка заказа', exact: true }).waitFor();
+  await action('undo');
+  assert.equal((await stored()).name, concrete.name);
+  await action('redo');
+  await page.getByRole('heading', { name: 'Обработка заказа', exact: true }).waitFor();
+  console.log('Construction examples, persistence, undo and cross-process lineage passed');
   assert.equal(await page.locator('.op-node').count(), 5);
   await stored();
   if (process.env.OPENPROCESS_SCREENSHOT)

@@ -1,0 +1,1332 @@
+{
+  "version": 1,
+  "name": "Корпус Б · Приёмка бетонных работ",
+  "datasets": [
+    {
+      "id": "qc-drawing",
+      "name": "Рабочий чертёж Р3",
+      "color": "#5169a9"
+    },
+    {
+      "id": "qc-lot",
+      "name": "Карточка захватки",
+      "color": "#5169a9"
+    },
+    {
+      "id": "qc-hidden",
+      "name": "Акт скрытых работ",
+      "color": "#3e8577"
+    },
+    {
+      "id": "qc-survey",
+      "name": "Исполнительная съёмка",
+      "color": "#3e8577"
+    },
+    {
+      "id": "qc-ready",
+      "name": "Лист готовности",
+      "color": "#3e8577"
+    },
+    {
+      "id": "qc-remark",
+      "name": "Замечания до укладки",
+      "color": "#a15e58"
+    },
+    {
+      "id": "qc-permit",
+      "name": "Допуск на захватку",
+      "color": "#5169a9"
+    },
+    {
+      "id": "qc-tickets",
+      "name": "Транспортные накладные",
+      "color": "#967440"
+    },
+    {
+      "id": "qc-loads",
+      "name": "Сопоставленные поставки",
+      "color": "#967440"
+    },
+    {
+      "id": "qc-journal",
+      "name": "Журнал бетонирования",
+      "color": "#967440"
+    },
+    {
+      "id": "qc-sample",
+      "name": "Реестр образцов",
+      "color": "#875a92"
+    },
+    {
+      "id": "qc-passport",
+      "name": "Паспорт захватки",
+      "color": "#3e8577"
+    },
+    {
+      "id": "qc-chain",
+      "name": "Реестр передачи образцов",
+      "color": "#875a92"
+    },
+    {
+      "id": "qc-protocol",
+      "name": "Протокол испытаний",
+      "color": "#875a92"
+    },
+    {
+      "id": "qc-criteria",
+      "name": "Критерии проекта",
+      "color": "#5169a9"
+    },
+    {
+      "id": "qc-evidence",
+      "name": "Комплект проверки",
+      "color": "#3e8577"
+    },
+    {
+      "id": "qc-exception",
+      "name": "Карточка несоответствия",
+      "color": "#a15e58"
+    },
+    {
+      "id": "qc-verified",
+      "name": "Заключение о соответствии",
+      "color": "#3e8577"
+    },
+    {
+      "id": "qc-disposition",
+      "name": "Решение по замечанию",
+      "color": "#a15e58"
+    },
+    {
+      "id": "qc-archive",
+      "name": "Пакет исполнительной документации",
+      "color": "#5169a9"
+    }
+  ],
+  "processes": [
+    {
+      "id": "qc-prepare",
+      "name": "1. Подготовка захватки",
+      "description": "Учебный объект «Корпус Б», плита П2, захватка Б-17. Прослеживается связь между редакцией чертежа, поставкой, образцами и решением о приёмке.",
+      "sections": [
+        {
+          "id": "qc-docs",
+          "name": "ПТО и геодезист",
+          "color": "#5169a9"
+        },
+        {
+          "id": "qc-inspect",
+          "name": "Строительный контроль",
+          "color": "#3e8577"
+        },
+        {
+          "id": "qc-admit",
+          "name": "Передача на участок",
+          "color": "#967440"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "qc-drawing",
+          "name": "Выдать рабочий чертёж",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 40,
+          "y": 75,
+          "section": "qc-docs",
+          "inputs": [],
+          "outputs": [
+            "qc-drawing"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО указывает редакцию Р3 чертежа плиты П2 и подтверждает её применение к захватке Б-17."
+        },
+        {
+          "id": "qc-assign",
+          "name": "Завести карточку захватки",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 372,
+          "y": 75,
+          "section": "qc-docs",
+          "inputs": [
+            "qc-drawing"
+          ],
+          "outputs": [
+            "qc-lot"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Прораб присваивает идентификатор Б-17, фиксирует оси, отметку, чертёж Р3 и плановый объём 72 м³."
+        },
+        {
+          "id": "qc-asbuilt",
+          "name": "Собрать исполнительные акты",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 372,
+          "y": 368.75,
+          "section": "qc-docs",
+          "inputs": [
+            "qc-drawing"
+          ],
+          "outputs": [
+            "qc-hidden",
+            "qc-survey"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Геодезист привязывает съёмку к осям на чертеже. ПТО прикладывает акт освидетельствования скрытых работ и проверяет подписи."
+        },
+        {
+          "id": "qc-review",
+          "name": "Проверить готовность",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 704,
+          "y": 204.25,
+          "section": "qc-inspect",
+          "inputs": [
+            "qc-lot",
+            "qc-hidden",
+            "qc-survey"
+          ],
+          "outputs": [
+            "qc-ready"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Инженер строительного контроля сверяет захватку, редакцию чертежа и комплект подписей. Каждое замечание получает ответственного."
+        },
+        {
+          "id": "qc-allow",
+          "name": "Комплект подписан?",
+          "kind": "step",
+          "bpmnType": "exclusive",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 1036,
+          "y": 204.25,
+          "section": "qc-inspect",
+          "inputs": [
+            "qc-ready"
+          ],
+          "outputs": [
+            "qc-permit",
+            "qc-remark"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "При полном комплекте инженер оформляет допуск. Неполный комплект возвращается на исправление."
+        },
+        {
+          "id": "qc-correct",
+          "name": "Устранить замечание",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 1036,
+          "y": 509.75,
+          "section": "qc-inspect",
+          "inputs": [
+            "qc-remark"
+          ],
+          "outputs": [
+            "qc-hidden",
+            "qc-survey"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "В учебном случае отсутствует подпись в акте. ПТО получает её, прикладывает актуальную съёмку и возвращает документы на проверку."
+        },
+        {
+          "id": "qc-send-permit",
+          "name": "Передать допуск",
+          "kind": "output",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 1368,
+          "y": 204.25,
+          "section": "qc-admit",
+          "inputs": [
+            "qc-permit",
+            "qc-drawing"
+          ],
+          "outputs": [
+            "qc-permit",
+            "qc-drawing"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Прораб получает зарегистрированный допуск с номером захватки и ссылкой на подписанный лист готовности. Одновременно ПТО передаёт редакцию Р3 для итоговой сверки.",
+          "rules": [
+            {
+              "input": "qc-permit",
+              "output": "qc-permit"
+            },
+            {
+              "input": "qc-drawing",
+              "output": "qc-drawing"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "qc-drawing-to-assign",
+          "from": "qc-drawing",
+          "to": "qc-assign",
+          "data": [
+            "qc-drawing"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.333
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-drawing-to-asbuilt",
+          "from": "qc-drawing",
+          "to": "qc-asbuilt",
+          "data": [
+            "qc-drawing"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.667
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-assign-to-review",
+          "from": "qc-assign",
+          "to": "qc-review",
+          "data": [
+            "qc-lot"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "qc-asbuilt-to-review",
+          "from": "qc-asbuilt",
+          "to": "qc-review",
+          "data": [
+            "qc-hidden",
+            "qc-survey"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "qc-review-to-allow",
+          "from": "qc-review",
+          "to": "qc-allow",
+          "data": [
+            "qc-ready"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-allow-to-send-permit",
+          "from": "qc-allow",
+          "to": "qc-send-permit",
+          "data": [
+            "qc-permit"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#967440",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          },
+          "name": "Да",
+          "condition": "Проставлены все подписи"
+        },
+        {
+          "id": "qc-allow-to-correct",
+          "from": "qc-allow",
+          "to": "qc-correct",
+          "data": [
+            "qc-remark"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#967440",
+          "fromPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "top",
+            "t": 0.5
+          },
+          "name": "Нет",
+          "condition": "Есть незакрытое замечание"
+        },
+        {
+          "id": "qc-correct-to-review",
+          "from": "qc-correct",
+          "to": "qc-review",
+          "data": [
+            "qc-hidden",
+            "qc-survey"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "name": "Повторная проверка"
+        },
+        {
+          "id": "qc-drawing-register",
+          "from": "qc-drawing",
+          "to": "qc-send-permit",
+          "data": [
+            "qc-drawing"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "top",
+            "t": 0.55
+          },
+          "toPort": {
+            "side": "top",
+            "t": 0.45
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "qc-prepare-note",
+          "x": 1370,
+          "y": 15,
+          "style": "note",
+          "text": "Плита П2 • захватка Б-17 • редакция Р3"
+        }
+      ]
+    },
+    {
+      "id": "qc-placing",
+      "name": "2. Поставки, укладка и образцы",
+      "description": "Восьми поставкам по 9 м³ присвоены номера рейсов. Замеры, записи и образцы привязаны к единому коду захватки.",
+      "sections": [
+        {
+          "id": "qc-receive",
+          "name": "Приёмка поставки",
+          "color": "#967440"
+        },
+        {
+          "id": "qc-track",
+          "name": "Участок и лаборатория",
+          "color": "#3e8577"
+        },
+        {
+          "id": "qc-dossier",
+          "name": "ПТО",
+          "color": "#5169a9"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "qc-permit-in",
+          "name": "Принять допуск",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 40,
+          "y": 75,
+          "section": "qc-receive",
+          "inputs": [
+            "qc-permit"
+          ],
+          "outputs": [
+            "qc-permit"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Мастер открывает журнал Б-17 по выданному допуску."
+        },
+        {
+          "id": "qc-delivery",
+          "name": "Принять накладные",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 40,
+          "y": 333.5,
+          "section": "qc-receive",
+          "inputs": [],
+          "outputs": [
+            "qc-tickets"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Кладовщик регистрирует восемь накладных ТН-01…ТН-08 по 9 м³ и сохраняет заводские номера партий."
+        },
+        {
+          "id": "qc-identify",
+          "name": "Привязать рейсы к Б-17",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#967440",
+          "shape": "round",
+          "x": 372,
+          "y": 204.25,
+          "section": "qc-receive",
+          "inputs": [
+            "qc-permit",
+            "qc-tickets"
+          ],
+          "outputs": [
+            "qc-loads"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Мастер сопоставляет номер каждого рейса с захваткой. По восьмой накладной уточняет обозначение партии у поставщика и вносит подтверждённый номер."
+        },
+        {
+          "id": "qc-log",
+          "name": "Оформить журнал укладки",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 704,
+          "y": 75,
+          "section": "qc-track",
+          "inputs": [
+            "qc-loads"
+          ],
+          "outputs": [
+            "qc-journal"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Прораб записывает время и место укладки по каждому рейсу. Итог журнала 8 × 9 = 72 м³ и совпадает с накладными."
+        },
+        {
+          "id": "qc-label",
+          "name": "Зарегистрировать образцы",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 704,
+          "y": 333.5,
+          "section": "qc-track",
+          "inputs": [
+            "qc-loads"
+          ],
+          "outputs": [
+            "qc-sample"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Лаборант связывает в реестре идентификаторы серий Б17-А и Б17-Б с накладными и точками отбора. Количество серий приведено для этого примера."
+        },
+        {
+          "id": "qc-handover",
+          "name": "Оформить передачу проб",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 1036,
+          "y": 333.5,
+          "section": "qc-track",
+          "inputs": [
+            "qc-sample"
+          ],
+          "outputs": [
+            "qc-chain"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Лаборатория принимает образцы по идентификаторам, фиксирует отправителя, получателя и время. Реестр сохраняет связь серии с партией."
+        },
+        {
+          "id": "qc-place-out",
+          "name": "Передать паспорт и реестр",
+          "kind": "output",
+          "bpmnType": "task",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 1368,
+          "y": 204.25,
+          "section": "qc-dossier",
+          "inputs": [
+            "qc-journal",
+            "qc-chain"
+          ],
+          "outputs": [
+            "qc-passport",
+            "qc-chain"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО формирует паспорт Б-17 из журнала работ. Отдельно передаёт реестр образцов для сопоставления с лабораторным протоколом.",
+          "rules": [
+            {
+              "input": "qc-journal",
+              "output": "qc-passport"
+            },
+            {
+              "input": "qc-chain",
+              "output": "qc-chain"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "qc-permit-in-to-identify",
+          "from": "qc-permit-in",
+          "to": "qc-identify",
+          "data": [
+            "qc-permit"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "qc-delivery-to-identify",
+          "from": "qc-delivery",
+          "to": "qc-identify",
+          "data": [
+            "qc-tickets"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        },
+        {
+          "id": "qc-identify-to-log",
+          "from": "qc-identify",
+          "to": "qc-log",
+          "data": [
+            "qc-loads"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.333
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-identify-to-label",
+          "from": "qc-identify",
+          "to": "qc-label",
+          "data": [
+            "qc-loads"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.667
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-label-to-handover",
+          "from": "qc-label",
+          "to": "qc-handover",
+          "data": [
+            "qc-sample"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-log-to-place-out",
+          "from": "qc-log",
+          "to": "qc-place-out",
+          "data": [
+            "qc-journal"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.333
+          }
+        },
+        {
+          "id": "qc-handover-to-place-out",
+          "from": "qc-handover",
+          "to": "qc-place-out",
+          "data": [
+            "qc-chain"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.667
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "qc-placing-note",
+          "x": 1370,
+          "y": 10,
+          "style": "note",
+          "text": "8 накладных × 9 м³ = 72 м³. Серии Б17-А и Б17-Б."
+        }
+      ]
+    },
+    {
+      "id": "qc-accept",
+      "name": "3. Испытания и приёмка",
+      "description": "Комплектование исполнительной документации, решение о приёмке и отдельная ветвь при несоответствии.",
+      "sections": [
+        {
+          "id": "qc-evidence",
+          "name": "Лаборатория и ПТО",
+          "color": "#875a92"
+        },
+        {
+          "id": "qc-decision",
+          "name": "Строительный контроль",
+          "color": "#3e8577"
+        },
+        {
+          "id": "qc-archive-stage",
+          "name": "Передача заказчику",
+          "color": "#5169a9"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "qc-place-in",
+          "name": "Получить паспорт и реестр",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 40,
+          "y": 145.5,
+          "section": "qc-evidence",
+          "inputs": [
+            "qc-passport",
+            "qc-chain"
+          ],
+          "outputs": [
+            "qc-passport",
+            "qc-chain"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО принимает паспорт Б-17 и реестр передачи серий. Каждый документ сохраняет свою ссылку на происхождение.",
+          "rules": [
+            {
+              "input": "qc-passport",
+              "output": "qc-passport"
+            },
+            {
+              "input": "qc-chain",
+              "output": "qc-chain"
+            }
+          ]
+        },
+        {
+          "id": "qc-test",
+          "name": "Привязать протокол",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 372,
+          "y": 75,
+          "section": "qc-evidence",
+          "inputs": [
+            "qc-chain"
+          ],
+          "outputs": [
+            "qc-protocol"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Лаборатория возвращает подписанный протокол Л-41. ПТО связывает его результаты с сериями Б17-А и Б17-Б по реестру передачи."
+        },
+        {
+          "id": "qc-requirements",
+          "name": "Взять критерии проекта",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 372,
+          "y": 392.25,
+          "section": "qc-evidence",
+          "inputs": [
+            "qc-drawing"
+          ],
+          "outputs": [
+            "qc-criteria"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО выписывает требования из проектной документации Р3 и согласованной программы контроля для данной захватки."
+        },
+        {
+          "id": "qc-verify",
+          "name": "Сверить комплект Б-17",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 704,
+          "y": 204.25,
+          "section": "qc-decision",
+          "inputs": [
+            "qc-passport",
+            "qc-protocol",
+            "qc-criteria"
+          ],
+          "outputs": [
+            "qc-evidence"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Инженер сопоставляет результаты Л-41 с критериями проекта и проверяет, что протокол и паспорт относятся к одной захватке."
+        },
+        {
+          "id": "qc-judge",
+          "name": "Соответствие подтверждено?",
+          "kind": "step",
+          "bpmnType": "exclusive",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 1036,
+          "y": 204.25,
+          "section": "qc-decision",
+          "inputs": [
+            "qc-evidence"
+          ],
+          "outputs": [
+            "qc-verified",
+            "qc-exception"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "При подтверждённом соответствии инженер оформляет заключение. При отклонении регистрация приёмки приостанавливается."
+        },
+        {
+          "id": "qc-resolve",
+          "name": "Рассмотреть отклонение",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 1036,
+          "y": 521.5,
+          "section": "qc-decision",
+          "inputs": [
+            "qc-exception"
+          ],
+          "outputs": [
+            "qc-disposition"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "Ответственные специалисты регистрируют решение по несоответствию и перечень дополнительных проверок. До подтверждения результата замечание остаётся открытым."
+        },
+        {
+          "id": "qc-repeat",
+          "name": "Приложить новую проверку",
+          "kind": "step",
+          "bpmnType": "task",
+          "color": "#3e8577",
+          "shape": "round",
+          "x": 704,
+          "y": 521.5,
+          "section": "qc-decision",
+          "inputs": [
+            "qc-disposition",
+            "qc-protocol"
+          ],
+          "outputs": [
+            "qc-protocol"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "После согласованных мероприятий ПТО прилагает дополнительный протокол и сохраняет связь с исходным Л-41. Комплект повторно поступает инженеру."
+        },
+        {
+          "id": "qc-accept-out",
+          "name": "Передать комплект заказчику",
+          "kind": "output",
+          "bpmnType": "end",
+          "color": "#5169a9",
+          "shape": "round",
+          "x": 1368,
+          "y": 204.25,
+          "section": "qc-archive-stage",
+          "inputs": [
+            "qc-verified",
+            "qc-passport",
+            "qc-protocol"
+          ],
+          "outputs": [
+            "qc-archive"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО регистрирует пакет ИД-Б17. По номеру комплекта заказчик может найти заключение, протокол Л-41, паспорт и восемь накладных."
+        },
+        {
+          "id": "qc-drawing-in",
+          "name": "Получить редакцию Р3",
+          "kind": "input",
+          "bpmnType": "task",
+          "color": "#875a92",
+          "shape": "round",
+          "x": 40,
+          "y": 392.25,
+          "section": "qc-evidence",
+          "inputs": [
+            "qc-drawing"
+          ],
+          "outputs": [
+            "qc-drawing"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "transformation": "ПТО получает редакцию рабочего чертежа, принятую при подготовке Б-17."
+        }
+      ],
+      "edges": [
+        {
+          "id": "qc-place-in-to-test",
+          "from": "qc-place-in",
+          "to": "qc-test",
+          "data": [
+            "qc-chain"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.25
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-place-in-to-verify",
+          "from": "qc-place-in",
+          "to": "qc-verify",
+          "data": [
+            "qc-passport"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-drawing-in-to-requirements",
+          "from": "qc-drawing-in",
+          "to": "qc-requirements",
+          "data": [
+            "qc-drawing"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-requirements-to-verify",
+          "from": "qc-requirements",
+          "to": "qc-verify",
+          "data": [
+            "qc-criteria"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.75
+          }
+        },
+        {
+          "id": "qc-test-to-verify",
+          "from": "qc-test",
+          "to": "qc-verify",
+          "data": [
+            "qc-protocol"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.25
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.25
+          }
+        },
+        {
+          "id": "qc-verify-to-judge",
+          "from": "qc-verify",
+          "to": "qc-judge",
+          "data": [
+            "qc-evidence"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-judge-to-accept-out",
+          "from": "qc-judge",
+          "to": "qc-accept-out",
+          "data": [
+            "qc-verified"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#967440",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.6
+          },
+          "name": "Подтверждено",
+          "condition": "Требования подтверждены"
+        },
+        {
+          "id": "qc-judge-to-resolve",
+          "from": "qc-judge",
+          "to": "qc-resolve",
+          "data": [
+            "qc-exception"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#967440",
+          "fromPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "top",
+            "t": 0.5
+          },
+          "name": "На рассмотрение",
+          "condition": "Зафиксировано отклонение"
+        },
+        {
+          "id": "qc-resolve-to-repeat",
+          "from": "qc-resolve",
+          "to": "qc-repeat",
+          "data": [
+            "qc-disposition"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-test-to-repeat",
+          "from": "qc-test",
+          "to": "qc-repeat",
+          "data": [
+            "qc-protocol"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.75
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "qc-repeat-to-verify",
+          "from": "qc-repeat",
+          "to": "qc-verify",
+          "data": [
+            "qc-protocol"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "top",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "name": "Повторная оценка"
+        },
+        {
+          "id": "qc-place-in-to-accept-out",
+          "from": "qc-place-in",
+          "to": "qc-accept-out",
+          "data": [
+            "qc-passport"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.75
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.4
+          }
+        },
+        {
+          "id": "qc-test-to-accept-out",
+          "from": "qc-test",
+          "to": "qc-accept-out",
+          "data": [
+            "qc-protocol"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.2
+          }
+        },
+        {
+          "id": "qc-repeat-to-accept-out",
+          "from": "qc-repeat",
+          "to": "qc-accept-out",
+          "data": [
+            "qc-protocol"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#738398",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.8
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "qc-accept-note",
+          "x": 1370,
+          "y": 5,
+          "style": "note",
+          "text": "ИД-Б17 связывает заключение, паспорт работ и протокол Л-41."
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "qc-send-permit-handoff-permit-in",
+      "fromProcess": "qc-prepare",
+      "fromNode": "qc-send-permit",
+      "toProcess": "qc-placing",
+      "toNode": "qc-permit-in",
+      "data": [
+        "qc-permit"
+      ]
+    },
+    {
+      "id": "qc-send-permit-handoff-drawing-in",
+      "fromProcess": "qc-prepare",
+      "fromNode": "qc-send-permit",
+      "toProcess": "qc-accept",
+      "toNode": "qc-drawing-in",
+      "data": [
+        "qc-drawing"
+      ]
+    },
+    {
+      "id": "qc-place-out-handoff-place-in",
+      "fromProcess": "qc-placing",
+      "fromNode": "qc-place-out",
+      "toProcess": "qc-accept",
+      "toNode": "qc-place-in",
+      "data": [
+        "qc-passport",
+        "qc-chain"
+      ]
+    }
+  ]
+}
