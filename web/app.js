@@ -61,6 +61,7 @@ function toast(msg) {
 }
 const diagram = new Diagram($('canvas'), {
   select,
+  selectNodes: (ids) => setSelection(nodeSelection(ids)),
   edit: (k, id) => forms.edit(k, id),
   change,
   place: (position) => {
@@ -100,7 +101,9 @@ function changed({ preserveTrace = false } = {}) {
   }
   if (!proc()) return;
   state.processId = proc().id;
-  if (!selected()) state.selection = null;
+  if (state.selection?.kind === 'nodes')
+    state.selection = nodeSelection(state.selection.ids.filter(id => getNode(id)));
+  else if (!selected()) state.selection = null;
   render();
   clearTimeout(saveTimer);
   if (!state.conflict) saveTimer = setTimeout(save, 320);
@@ -168,8 +171,15 @@ function accept(remote, reset = true) {
   render();
 }
 function select(kind, id) {
-  state.selection = kind && id ? { kind, id } : null;
-  if (kind && !state.traceView) render();
+  setSelection(kind && id ? { kind, id } : null);
+}
+function nodeSelection(ids) {
+  if (!ids.length) return null;
+  return ids.length === 1 ? { kind: 'node', id: ids[0] } : { kind: 'nodes', ids };
+}
+function setSelection(selection) {
+  state.selection = selection;
+  if (selection && !state.traceView) render();
   else {
     renderPanel();
     renderDiagram();
@@ -227,7 +237,7 @@ function renderHeader() {
 function renderTools() {
   $('toolbar').innerHTML =
     [
-      ['select', 'Выбор (V)', 'cursor'],
+      ['select', 'Выбор (V). Shift + щелчок или рамка для выбора нескольких блоков', 'cursor'],
       ['pan', 'Перемещение (H)', 'hand'],
       ['connect', 'Соединить блоки (C)', 'connect'],
     ]
@@ -299,6 +309,14 @@ function renderPanel() {
   if (state.traceView) {
     panel.hidden = false;
     panel.innerHTML = tracePanel();
+    return;
+  }
+  if (s?.kind === 'nodes') {
+    panel.hidden = false;
+    panel.innerHTML = panelHead('Группа блоков') +
+      '<h3 class="panel-title">' + plural(s.ids.length, ['блок', 'блока', 'блоков']) + '</h3>' +
+      '<p class="muted">Потяните за любой выбранный блок, чтобы переместить группу.</p>' +
+      prop('В группе', s.ids.map(id => '<p>' + esc(getNode(id).name) + '</p>').join(''));
     return;
   }
   if (!s || !item) {
@@ -694,6 +712,8 @@ function help() {
     'Управление схемой',
     `<div class="help-grid">
     <b>Блок</b><span>Перетащите для перемещения. Двойной щелчок открывает свойства и правила преобразования.</span>
+    <b>Группа</b><span>Удерживая Shift, щёлкните по блокам или протяните рамку с пустого места. Перетащите любой выбранный блок. Shift + щелчок снимает выделение с блока.</span>
+    <b>Раздел</b><span>Потяните за название или границу раздела, чтобы переместить все его блоки.</span>
     <b>Стрелка</b><span>Протяните линию от точки на границе блока или выберите два блока инструментом соединения.</span>
     <b>Крепление</b><span>Выберите стрелку и перетащите её конец на нужную сторону блока. Чтобы оставить конец свободным, отпустите его на поле.</span>
     <b>Видимость</b><span>Значок глаза в каталоге переключает три состояния — показать, приглушить и скрыть.</span>
@@ -952,6 +972,7 @@ $('file').onchange = async (e) => {
 };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    diagram.cancel();
     closeMenu();
     if (!$('dialog').open) {
       state.mode = 'select';

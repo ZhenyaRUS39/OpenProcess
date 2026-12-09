@@ -11,6 +11,7 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkBpmn } from './bpmn-browser.mjs';
 import { checkBpmnImport } from './bpmn-import-browser.mjs';
+import { checkGroupDrag } from './group-drag-browser.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -133,6 +134,7 @@ try {
   if (process.env.OPENPROCESS_SCREENSHOT)
     await page.screenshot({ path: process.env.OPENPROCESS_SCREENSHOT });
   console.log('Packaged application opened the order diagram');
+  await checkGroupDrag(page, action, stored);
 
   await page.locator('[data-visible="raw"]').click();
   assert.match(await page.locator('[data-visible="raw"]').getAttribute('title'), /Приглушены/);

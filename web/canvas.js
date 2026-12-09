@@ -179,6 +179,7 @@ export class Diagram {
       'wheel',
       (e) => {
         e.preventDefault();
+        if (this.drag) return;
         this.zoomBy(
           Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1), -600, 600) * 0.0018),
           this.local(e),
@@ -205,6 +206,8 @@ export class Diagram {
         if (this.options.mode === 'connect' && target.dataset.kind === 'node')
           this.chooseNode(target.dataset.id, { side: 'right', t: 0.5 });
         else if (e.key === 'Enter') this.cb.edit?.(target.dataset.kind, target.dataset.id);
+        else if (e.shiftKey && this.options.mode === 'select' && target.dataset.kind === 'node')
+          this.toggleNode(target.dataset.id);
         else this.cb.select?.(target.dataset.kind, target.dataset.id);
       }
     });
@@ -232,6 +235,7 @@ export class Diagram {
   }
   render(process, datasets, options = {}) {
     const changed = this.process?.id !== process?.id;
+    if (this.drag && (process !== this.process || options.mode !== this.options.mode)) this.cancel();
     if (changed || options.mode !== this.options?.mode) this.pending = null;
     this.process = process;
     this.data = new Map((datasets || []).map((d) => [d.id, d]));
@@ -307,7 +311,18 @@ export class Diagram {
     this.cb.zoom?.(k);
   }
   isSelected(kind, id) {
+    if (kind === 'node' && this.options.selection?.kind === 'nodes')
+      return this.options.selection.ids.includes(id);
     return this.options.selection?.kind === kind && this.options.selection.id === id;
+  }
+  selectedNodeIds() {
+    const selection = this.options.selection;
+    if (selection?.kind === 'nodes') return selection.ids;
+    return selection?.kind === 'node' ? [selection.id] : [];
+  }
+  toggleNode(id) {
+    const ids = this.selectedNodeIds();
+    this.cb.selectNodes?.(ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]);
   }
   group(parent, kind, id, label) {
     return el(
@@ -350,9 +365,13 @@ export class Diagram {
       }),
     );
     const drag = this.drag;
-    if (drag?.preview && (drag.type === 'node' || drag.type === 'note')) {
-      const b = (drag.type === 'node' ? this.boxes : this.noteBoxes).get(drag.id);
-      if (b) Object.assign(b, drag.preview);
+    if (drag?.delta) {
+      const boxes = drag.kind === 'note' ? this.noteBoxes : this.boxes;
+      for (const item of drag.items) {
+        const box = boxes.get(item.id);
+        box.x += drag.delta.x;
+        box.y += drag.delta.y;
+      }
     }
     for (const b of this.boxes.values()) {
       b.body=b.symbol ? {...b.symbol,x:b.x+b.symbol.x,y:b.y+b.symbol.y} : b;
@@ -404,6 +423,7 @@ export class Diagram {
         );
       }
     if (drag?.type === 'wire' && drag.point) this.drawWire(drag);
+    if (drag?.rect) el('rect', { ...drag.rect, class: 'op-selection-rect' }, this.scene);
     this.extents = bounds([
       ...this.boxes.values(),
       ...this.sections.values(),
@@ -893,18 +913,23 @@ export class Diagram {
       const { kind, id } = target.dataset;
       if (mode === 'connect' && kind === 'node')
         state = { type: 'choose', id, port: nearestPort(this.boxes.get(id).body, p) };
-      else if (kind === 'node' || kind === 'note') {
-        const b = (kind === 'node' ? this.boxes : this.noteBoxes).get(id);
-        state = { type: kind, id, origin: { x: b.x, y: b.y } };
+      else if (mode === 'select' && kind === 'node' && e.shiftKey) state = { type: 'toggle', id };
+      else if (kind === 'node' || kind === 'note' || (kind === 'section' && mode === 'select')) {
+        let items;
+        if (kind === 'section') items = this.process.nodes.filter(n => n.section === id);
+        else if (kind === 'note') items = [this.noteBoxes.get(id).note];
+        else if (this.isSelected(kind, id)) items = this.selectedNodeIds().map(i => this.boxes.get(i).node);
+        else items = [this.boxes.get(id).node];
+        state = { type: 'move', kind, id, items };
       } else state = { type: 'select', kind, id };
-    } else state = { type: 'pan', origin: { ...this.view }, clear: true };
+    } else if (mode === 'select' && e.shiftKey) state = { type: 'marquee' };
+    else state = { type: 'pan', origin: { ...this.view }, clear: true };
     if (!state) return;
     e.preventDefault();
     this.drag = { ...state, local, p, pointerId: e.pointerId };
     this.svg.setPointerCapture(e.pointerId);
     if (state.type === 'pan') this.host.classList.add('op-panning');
-    const kind = state.kind || (['node', 'note'].includes(state.type) ? state.type : null);
-    if (kind && !this.isSelected(kind, state.id)) this.cb.select?.(kind, state.id);
+    if (state.kind && !this.isSelected(state.kind, state.id)) this.cb.select?.(state.kind, state.id);
   }
   move(e) {
     const d = this.drag;
@@ -918,11 +943,15 @@ export class Diagram {
       this.view.x = d.origin.x + local.x - d.local.x;
       this.view.y = d.origin.y + local.y - d.local.y;
       this.viewport();
-    } else if (d.type === 'node' || d.type === 'note') {
-      d.preview = {
-        x: Math.round(d.origin.x + point.x - d.p.x),
-        y: Math.round(d.origin.y + point.y - d.p.y),
+    } else if (d.type === 'move') {
+      d.delta = {
+        x: Math.round((local.x - d.local.x) / this.view.k),
+        y: Math.round((local.y - d.local.y) / this.view.k),
       };
+      this.drawSoon();
+    } else if (d.type === 'marquee') {
+      d.rect = { x: Math.min(point.x, d.p.x), y: Math.min(point.y, d.p.y),
+        width: Math.abs(point.x - d.p.x), height: Math.abs(point.y - d.p.y) };
       this.drawSoon();
     } else if (d.type === 'wire' || d.type === 'choose') {
       if (d.type === 'choose') {
@@ -1009,16 +1038,30 @@ export class Diagram {
     } else if (d.type === 'wire' && !d.edge && this.options.mode === 'connect') {
       this.chooseNode(d.id, d.fromPort);
     } else if (d.type === 'choose') this.chooseNode(d.id, d.port);
-    else if (d.preview) {
-      const list = d.type === 'node' ? this.process.nodes : this.process.notes,
-        item = list.find((n) => n.id === d.id);
-      if (item) this.cb.change?.(() => Object.assign(item, d.preview));
+    else if (d.delta) {
+      this.lastClick = null;
+      this.cb.change?.(() => {
+        for (const item of d.items) {
+          item.x += d.delta.x;
+          item.y += d.delta.y;
+        }
+      }, { preserveTrace: true });
+    } else if (d.type === 'toggle' && !d.moved) {
+      this.lastClick = null;
+      this.toggleNode(d.id);
+    } else if (d.rect) {
+      const r = d.rect, ids = new Set(this.selectedNodeIds());
+      for (const [id, box] of this.boxes)
+        if (box.x <= r.x + r.width && box.x + box.w >= r.x &&
+            box.y <= r.y + r.height && box.y + box.h >= r.y) ids.add(id);
+      this.cb.selectNodes?.([...ids]);
     } else if (!d.moved && d.clear) {
       this.pending = null;
       this.cb.select?.(null, null);
-    } else if (!d.moved && ['node', 'note', 'select'].includes(d.type)) {
-      const kind = d.kind || d.type,
+    } else if (!d.moved && ['move', 'select'].includes(d.type)) {
+      const kind = d.kind,
         now = e.timeStamp;
+      if (kind === 'node' && this.options.selection?.kind === 'nodes') this.cb.select?.(kind, d.id);
       if (
         this.lastClick?.id === d.id &&
         this.lastClick.kind === kind &&
