@@ -88,6 +88,9 @@ try {
   const finance = await stored();
   assert.equal(finance.name, 'Корпус Б · Финансовый контроль строительства');
   assert.equal(finance.processes.length, 4);
+  await page.locator('.op-node[data-id="fin-budget"]').press('Space');
+  assert.match(await page.locator('#inspector').innerText(), /ИЗ-06[\s\S]*120 \+ 6 = 126/);
+  await action('close-panel');
   if (process.env.OPENPROCESS_FINANCE_SCREENSHOT)
     await page.screenshot({ path: process.env.OPENPROCESS_FINANCE_SCREENSHOT });
   await action('examples');
@@ -100,6 +103,9 @@ try {
   await page.getByRole('heading', { name: '1. Подготовка захватки' }).waitFor();
   const concrete = await stored();
   assert.equal(concrete.processes.length, 3);
+  await page.locator('.op-node[data-id="qc-review"]').press('Space');
+  assert.match(await page.locator('#inspector').innerText(), /ГТ-17[\s\S]*1 из 2 подписей/);
+  await action('close-panel');
   if (process.env.OPENPROCESS_CONCRETE_SCREENSHOT) {
     await page.locator('[data-process="qc-placing"]').click();
     await page.getByRole('heading', { name: '2. Поставки, укладка и образцы' }).waitFor();
@@ -108,8 +114,8 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: '1. Подготовка захватки' }).waitFor();
   for (const [sample, pid, node, data, sources] of [
-    [finance, 'fin-outlook', 'fin-decision', 'fin-decision', ['fin-budget-start', 'fin-acts-in', 'fin-bank-in', 'fin-risks']],
-    [concrete, 'qc-accept', 'qc-accept-out', 'qc-archive', ['qc-drawing', 'qc-delivery', 'qc-label', 'qc-test']],
+    [finance, 'fin-outlook', 'fin-decision', 'fin-decision', ['fin-budget-start', 'fin-acts-in', 'fin-check', 'fin-fix', 'fin-cert', 'fin-actual-out', 'fin-bank-in', 'fin-match', 'fin-debt', 'fin-need', 'fin-risks']],
+    [concrete, 'qc-accept', 'qc-accept-out', 'qc-archive', ['qc-drawing', 'qc-delivery', 'qc-identify', 'qc-label', 'qc-handover', 'qc-lab-source', 'qc-test', 'qc-verify', 'qc-judge']],
   ]) {
     const reply = await fetch(origin + '/api/trace', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -119,6 +125,13 @@ try {
     const trace = await reply.json();
     for (const id of sources) assert.ok(trace.nodes.includes(id), id);
     assert.equal(new Set(trace.steps.map(s => s.processId)).size, sample.processes.length);
+    const checks = sample === finance
+      ? [['fin-check', '12 000 = 1,2'], ['fin-cert', '7,2'], ['fin-actual-out', '39,2'],
+         ['fin-match', 'П-12'], ['fin-debt', '3,8'], ['fin-need', '3,8 − 0,8 = 3']]
+      : [['qc-identify', 'У-08'], ['qc-label', 'ТН-08 / П-408'], ['qc-handover', 'ЛА-102'],
+         ['qc-lab-source', '31,8 МПа'], ['qc-test', 'Б17-Б / П-408 / 31,8'], ['qc-verify', '2 из 2']];
+    for (const [id, record] of checks)
+      assert.ok(trace.steps.find(s => s.nodeId === id)?.transformation.includes(record), id);
   }
   await action('examples');
   await page.getByLabel('Пример', { exact: true }).selectOption('order');
