@@ -17,10 +17,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const app = process.env.OPENPROCESS_TEST_EXE || fileURLToPath(new URL('../OpenProcess.exe', import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), 'openprocess-ui-'));
 let sentProject;
+let sentKey;
 const ai = createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   sentProject = JSON.parse(JSON.parse(body).messages[1].content);
+  sentKey = req.headers.authorization;
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(
     JSON.stringify({
@@ -40,8 +42,8 @@ const child = spawn(app, ['--no-browser', '--port', String(port), '--data-dir', 
   stdio: ['ignore', 'pipe', 'pipe'],
   env: {
     ...process.env,
-    OPENPROCESS_AI_URL: 'http://127.0.0.1:' + ai.address().port + '/chat/completions',
-    OPENPROCESS_AI_MODEL: 'ui-test',
+    OPENPROCESS_AI_URL: '',
+    OPENPROCESS_AI_MODEL: '',
     OPENPROCESS_AI_KEY: '',
   },
 });
@@ -163,8 +165,33 @@ try {
   console.log('Node rules, sections, notes, undo/redo and layout passed');
 
   await action('wiki');
+  await action('wiki-settings');
+  const lock = page.getByLabel('Заблокировать редактирование');
+  assert.ok(await lock.isChecked());
+  assert.ok(await page.getByLabel('API-ключ', { exact: true }).isDisabled());
+  await lock.uncheck();
+  await page.getByLabel('Адрес API').fill('http://127.0.0.1:' + ai.address().port + '/chat/completions');
+  await page.getByLabel('Модель', { exact: true }).fill('ui-test');
+  await page.getByLabel('API-ключ', { exact: true }).fill('first-fixture-key');
+  await saveDialog();
+  await page.getByRole('button', { name: 'Сформировать Wiki' }).waitFor();
+  const colleague = await browser.newPage();
+  await colleague.goto(origin);
+  await colleague.getByRole('button', { name: 'Wiki', exact: true }).click();
+  await colleague.getByRole('button', { name: 'Настройки API', exact: true }).click();
+  const colleagueKey = colleague.getByLabel('API-ключ', { exact: true });
+  assert.ok(await colleagueKey.isDisabled());
+  assert.equal(await colleagueKey.inputValue(), '');
+  assert.equal(await colleagueKey.getAttribute('placeholder'), '********');
+  assert.ok(await colleague.getByRole('button', { name: 'Сохранить настройки' }).isDisabled());
+  await colleague.getByLabel('Заблокировать редактирование').uncheck();
+  await colleagueKey.fill('second-fixture-key');
+  await colleague.getByRole('button', { name: 'Сохранить настройки' }).click();
+  await colleague.getByRole('button', { name: 'Сформировать Wiki' }).waitFor();
+  await colleague.close();
   await saveDialog();
   await page.waitForSelector('#wikiText h2');
+  assert.equal(sentKey, 'Bearer second-fixture-key');
   assert.equal(sentProject.name, project.name);
   await action('close-dialog');
   project = await stored();

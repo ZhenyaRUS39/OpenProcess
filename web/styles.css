@@ -774,6 +774,15 @@ dialog::backdrop {
 .dialog-foot:empty {
   display: none;
 }
+.ai-fields {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+}
+.ai-lock { display: flex; align-items: center; gap: 8px; }
+.ai-fields:disabled input { opacity: .75; }
 .eyebrow:empty {
   display: none;
 }

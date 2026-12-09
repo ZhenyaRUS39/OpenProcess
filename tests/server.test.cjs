@@ -216,6 +216,46 @@ test('AI uses configured server URL, authenticates there and returns only wiki t
   }
 });
 
+test('shared API settings apply immediately, keep the key private and survive restart', async (t) => {
+  const folder = await tempData(t);
+  const requests = [];
+  const stub = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    requests.push([JSON.parse(body).model, req.headers.authorization]);
+    res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+  });
+  const port = await bind(stub);
+  const url = 'http://127.0.0.1:' + port + '/v1/chat/completions';
+  let app = await launch(folder);
+  const save = (body, headers) => api(app.base, 'ai-settings', body, 'PUT', headers);
+  const settings = () => fetch(app.base + '/api/ai-settings').then(r => r.json());
+  try {
+    assert.deepEqual(await settings(), { url: '', model: '', hasKey: false });
+    assert.equal((await save({ url, model: 'one', key: 'test-only-key' }, { Origin: 'https://foreign.invalid' })).status, 403);
+    assert.equal((await save({ url, model: 'one', key: 'test-only-key' })).status, 200);
+    assert.deepEqual(await settings(), { url, model: 'one', hasKey: true });
+    assert.equal((await api(app.base, 'wiki', { project })).status, 200);
+    assert.deepEqual(requests.pop(), ['one', 'Bearer test-only-key']);
+    assert.equal((await save({ url: 'file:///no', model: 'two' })).status, 422);
+    assert.equal((await save({ url, model: 'two' })).status, 200);
+    await app.stop();
+    app = await launch(folder);
+    assert.deepEqual(await settings(), { url, model: 'two', hasKey: true });
+    assert.equal((await api(app.base, 'wiki', { project })).status, 200);
+    assert.deepEqual(requests.pop(), ['two', 'Bearer test-only-key']);
+    assert.equal((await save({ url: url + '/other', model: 'three' })).status, 200);
+    assert.equal((await settings()).hasKey, false);
+    assert.equal((await save({ url, model: 'four', key: 'temporary-key' })).status, 200);
+    assert.equal((await save({ url, model: 'four', key: '' })).status, 200);
+    assert.equal((await api(app.base, 'wiki', { project })).status, 200);
+    assert.deepEqual(requests.pop(), ['four', undefined]);
+  } finally {
+    await app.stop();
+    await new Promise(resolve => stub.close(resolve));
+  }
+});
+
 test('the editor opens at an advertised IPv4 address assigned to this computer', async (t) => {
   const app = await launch(await tempData(t));
   try {
@@ -233,6 +273,9 @@ test('the editor opens at an advertised IPv4 address assigned to this computer',
     const urls = status.lanUrls.map((url) => new URL(url)).filter((url) => addresses.has(url.hostname));
     const lan = urls.find((url) => url.hostname.startsWith('192.168.')) || urls[0];
     assert.ok(lan, 'Status should advertise a local IPv4 address');
+    assert.deepEqual(await (await fetch(lan.origin + '/api/ai-settings')).json(), { url: '', model: '', hasKey: false });
+    assert.equal((await api(lan.origin, 'ai-settings', { url: 'https://example.org/v1/chat/completions', model: 'lan', key: 'lan-test' }, 'PUT')).status, 200);
+    assert.equal((await (await fetch(app.base + '/api/ai-settings')).json()).hasKey, true);
     const response = await fetch(lan, { signal: AbortSignal.timeout(4000) });
     assert.equal(response.status, 200);
     assert.match(await response.text(), /OpenProcess/i);

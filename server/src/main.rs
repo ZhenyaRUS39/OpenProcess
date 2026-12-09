@@ -23,7 +23,7 @@ const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.
 
 struct App {
     store: Mutex<store::Store>,
-    ai: Option<wiki::Wiki>,
+    ai: wiki::Wiki,
     hosts: Vec<String>,
     urls: Vec<String>,
     port: u16,
@@ -65,12 +65,23 @@ fn field<'a>(data: &'a Value, name: &str) -> Result<&'a str, Reply> {
 impl App {
     fn respond(&self, request: Request) -> Result<Reply, Reply> {
         let path = request.path.as_str();
+        if path == "/api/ai-settings" {
+            return match request.method.as_str() {
+                "GET" => Ok(self.ai.settings()),
+                "PUT" => {
+                    let values = serde_json::from_slice(&request.body)
+                        .map_err(|_| Reply::error(400, "Некорректный JSON."))?;
+                    self.ai.save_settings(&values)
+                }
+                _ => Err(Reply::error(405, "Неверный метод запроса.")),
+            };
+        }
         if request.method == "GET" {
             return match path {
                 "/api/project" => Ok(self.store.lock().unwrap().get()),
                 "/api/status" => Ok(Reply::json(
                     200,
-                    &json!({"aiConfigured":self.ai.is_some(),"lanUrls":self.urls}),
+                    &json!({"aiConfigured":self.ai.configured(),"lanUrls":self.urls}),
                 )),
                 _ if path.starts_with("/api/") => {
                     Err(Reply::error(405, "Для этого адреса требуется POST."))
@@ -136,12 +147,10 @@ impl App {
                 export::xlsx(&data["project"]).map_err(invalid)?,
             )),
             "/api/wiki" => {
-                let ai = self.ai.as_ref().ok_or_else(|| Reply::error(503,
-                    "AI не настроен. На сервере задайте OPENPROCESS_AI_URL и OPENPROCESS_AI_MODEL и перезапустите OpenProcess."))?;
                 if let Some(project) = data["project"].as_object_mut() {
                     project.remove("wiki");
                 }
-                ai.generate(&data["project"])
+                self.ai.generate(&data["project"])
             }
             _ => unreachable!(),
         }
@@ -229,7 +238,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let app = App {
         store: Mutex::new(store),
-        ai: wiki::Wiki::configured(),
+        ai: wiki::Wiki::open(dir),
         hosts,
         urls,
         port,

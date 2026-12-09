@@ -74,9 +74,16 @@ impl Store {
     }
 }
 
-fn atomic_json(dir: &Path, name: &str, data: &Value) -> io::Result<()> {
+pub(crate) fn atomic_json(dir: &Path, name: &str, data: &Value) -> io::Result<()> {
     let temp = dir.join(format!("{name}.tmp"));
-    let mut file = File::create(&temp)?;
+    let mut options = OpenOptions::new();
+    options.create(true).write(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&temp)?;
     file.write_all(&serde_json::to_vec(data)?)?;
     file.sync_all()?;
     drop(file);

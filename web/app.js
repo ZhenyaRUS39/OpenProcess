@@ -527,16 +527,72 @@ function closeMenu() {
     menuAnchor?.focus?.();
   }
 }
+async function wikiSettings() {
+  const saved = await api('ai-settings');
+  forms.modal(
+    'Настройки API',
+    `<label class="ai-lock"><input type="checkbox" name="locked" checked> Заблокировать редактирование</label>
+     <fieldset class="ai-fields" disabled>
+       <label class="field">Адрес API<input name="url" type="url" required maxlength="4096" placeholder="https://…/v1/chat/completions" value="${esc(saved.url)}"></label>
+       <label class="field">Модель<input name="model" required maxlength="512" placeholder="Имя модели у провайдера" value="${esc(saved.model)}"></label>
+       <label class="field">API-ключ<input name="key" type="password" autocomplete="new-password" maxlength="8192" placeholder="${saved.hasKey ? '********' : 'Необязательно'}"></label>
+       ${saved.hasKey ? '<label class="ai-lock"><input type="checkbox" name="removeKey"> Удалить сохранённый ключ</label>' : ''}
+     </fieldset>
+     <p class="muted" id="aiHint"></p>`,
+    async form => {
+      const fields = form.elements;
+      if (fields.locked.checked) return false;
+      const payload = { url: fields.url.value.trim(), model: fields.model.value.trim() };
+      if (fields.removeKey?.checked) payload.key = '';
+      else if (fields.key.value) payload.key = fields.key.value;
+      await api('ai-settings', payload, 'PUT');
+      fields.key.value = '';
+      toast('Настройки API сохранены');
+      if ($('dialog').open && $('aiHint')) await wiki();
+      return false;
+    },
+    {
+      kicker: 'Wiki проекта',
+      save: 'Сохранить настройки',
+      onReady: form => {
+        const fields = form.elements;
+        const key = fields.key;
+        const sync = () => {
+          const locked = fields.locked.checked;
+          form.querySelector('fieldset').disabled = locked;
+          form.querySelector('[type=submit]').disabled = locked;
+          if (locked) {
+            fields.url.value = saved.url;
+            fields.model.value = saved.model;
+            key.value = '';
+            if (fields.removeKey) fields.removeKey.checked = false;
+          }
+          key.disabled = Boolean(fields.removeKey?.checked);
+          if (key.disabled) key.value = '';
+          const sameUrl = fields.url.value.trim() === saved.url;
+          key.placeholder = saved.hasKey && sameUrl ? '********' : 'Необязательно';
+          $('aiHint').textContent = locked ? 'Снимите галочку, чтобы изменить общее подключение к ИИ.'
+            : fields.removeKey?.checked ? 'После сохранения запросы будут отправляться без API-ключа.'
+            : saved.hasKey && !sameUrl ? 'Для нового адреса введите его ключ, если провайдер требует авторизацию.'
+            : saved.hasKey ? 'Чтобы заменить сохранённый ключ, введите новый. Пустое поле сохраняет прежний ключ.'
+            : 'Введите полный адрес Chat Completions и имя модели. Ключ нужен, если провайдер требует авторизацию.';
+        };
+        fields.locked.onchange = sync;
+        fields.url.oninput = sync;
+        if (fields.removeKey) fields.removeKey.onchange = sync;
+        $('dialog').addEventListener('close', () => { key.value = ''; }, { once: true });
+        sync();
+      },
+    },
+  );
+}
 async function wiki() {
-  let configured = state.status.aiConfigured;
-  if (!configured) {
-    state.status = await api('status');
-    configured = state.status.aiConfigured;
-  }
+  state.status = await api('status');
+  const configured = state.status.aiConfigured;
   const p = state.project;
   const text = configured
     ? 'Генерация отправит текущую модель процессов и данных настроенному провайдеру ИИ. Результат можно скачать в Markdown.'
-    : 'На сервере задайте <code>OPENPROCESS_AI_URL</code> и <code>OPENPROCESS_AI_MODEL</code>. Для провайдера с авторизацией также задайте <code>OPENPROCESS_AI_KEY</code>. Перезапустите OpenProcess.exe, чтобы применить настройки.';
+    : 'Для генерации Wiki укажите адрес API и модель в настройках подключения.';
   function drawWiki() {
     const out = $('wikiText'),
       wiki = p.wiki;
@@ -565,7 +621,7 @@ async function wiki() {
   const downloadButton = button('wiki-download', 'Скачать Markdown', 'export', 'small');
   forms.modal(
     'Wiki проекта',
-    `<div class="notice">${text}</div>${p.wiki?.text ? downloadButton : ''}<article id="wikiText" class="wiki-output"></article>`,
+    `<div class="notice">${text}</div>${button('wiki-settings', 'Настройки API', 'server', 'small')}${p.wiki?.text ? downloadButton : ''}<article id="wikiText" class="wiki-output"></article>`,
     configured
       ? async (f) => {
           const btn = f.querySelector('[type=submit]');
@@ -758,6 +814,7 @@ const actions = {
   import: () => $('file').click(),
   'import-bpmn': () => $('bpmnFile').click(),
   wiki,
+  'wiki-settings': wikiSettings,
   'wiki-download': () => {
     if (state.project.wiki?.text)
       download(
