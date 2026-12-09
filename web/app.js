@@ -1,0 +1,927 @@
+import { Diagram } from './canvas.js';
+import { demo } from './seed.js';
+import { icon, esc, safeColor, chip, button, tool, options, api, download } from './ui.js';
+import { makeForms, kinds } from './forms.js';
+import { notationById, paletteMarkup } from './bpmn.js';
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  project: null,
+  processId: null,
+  selection: null,
+  mode: 'select',
+  placement: null,
+  visibility: Object.create(null),
+  trace: null,
+  traceView: false,
+  traceStart: null,
+  traceData: null,
+  direction: 'both',
+  traceToken: 0,
+  revision: 0,
+  version: 0,
+  saved: 0,
+  busy: false,
+  conflict: false,
+  error: '',
+  undo: [],
+  redo: [],
+  status: {},
+  zoom: 1,
+};
+const proc = () =>
+  state.project?.processes.find((p) => p.id === state.processId) || state.project?.processes[0];
+const getData = (id) => state.project.datasets.find((d) => d.id === id);
+const getNode = (id, p = proc()) => p.nodes.find((n) => n.id === id);
+const names = { node: 'Блок', edge: 'Стрелка', section: 'Раздел', note: 'Надпись' };
+const lists = { node: 'nodes', edge: 'edges', section: 'sections', note: 'notes' };
+const selected = () =>
+  state.selection && proc()?.[lists[state.selection.kind]]?.find((x) => x.id === state.selection.id);
+const ids = (values = []) => values.map(getData).filter(Boolean);
+const chips = (values) => ids(values).map(chip).join('') || '<span class="muted">—</span>';
+const plural = (n, [one, few, many]) =>
+  n +
+  ' ' +
+  (n % 10 === 1 && n % 100 !== 11
+    ? one
+    : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
+      ? few
+      : many);
+const counts = (p) => [
+  plural(p.nodes.length, ['блок', 'блока', 'блоков']),
+  plural(p.edges.length, ['стрелка', 'стрелки', 'стрелок']),
+];
+let saveTimer, toastTimer, menuAnchor, paletteContext;
+function toast(msg) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 4200);
+}
+const diagram = new Diagram($('canvas'), {
+  select,
+  edit: (k, id) => forms.edit(k, id),
+  change,
+  place: (position) => {
+    const placement = state.placement;
+    if (state.mode !== 'place' || !placement) return;
+    state.mode = 'select';
+    state.placement = null;
+    renderTools();
+    renderDiagram();
+    forms.node(null, { ...placement, position });
+  },
+  connect: (a, b, ap, bp) => forms.edge(null, a, b, ap, bp),
+  zoom: (k) => {
+    state.zoom = k;
+    if ($('zoomValue')) $('zoomValue').textContent = Math.round(k * 100) + '%';
+  },
+});
+const forms = makeForms({
+  project: () => state.project,
+  proc,
+  position: () => diagram.position(),
+  change,
+  select,
+  switchProcess,
+  toast,
+});
+const historyLimit = 40;
+function snapshot() {
+  return JSON.stringify(state.project);
+}
+function changed({ preserveTrace = false } = {}) {
+  state.version++;
+  state.error = '';
+  if (!preserveTrace) {
+    state.trace = null;
+    state.traceToken++;
+  }
+  if (!proc()) return;
+  state.processId = proc().id;
+  if (!selected()) state.selection = null;
+  render();
+  clearTimeout(saveTimer);
+  if (!state.conflict) saveTimer = setTimeout(save, 320);
+}
+function change(edit, options) {
+  if (!state.project) return;
+  const before = snapshot();
+  try {
+    edit();
+  } catch (e) {
+    state.project = JSON.parse(before);
+    render();
+    throw e;
+  }
+  if (before === snapshot()) return;
+  state.undo.push(before);
+  if (state.undo.length > historyLimit) state.undo.shift();
+  state.redo = [];
+  changed(options);
+}
+function historyMove(back) {
+  const source = back ? state.undo : state.redo,
+    target = back ? state.redo : state.undo;
+  if (!source.length) return;
+  target.push(snapshot());
+  state.project = JSON.parse(source.pop());
+  changed();
+}
+async function save() {
+  if (state.busy || state.conflict || state.saved === state.version || !state.project) return;
+  state.busy = true;
+  state.error = '';
+  renderStatus();
+  const v = state.version;
+  try {
+    const res = await api('project', { project: state.project, revision: state.revision }, 'PUT');
+    state.revision = res.revision;
+    state.saved = v;
+  } catch (e) {
+    state.error = e.message;
+    state.conflict = e.status === 409;
+    toast(
+      state.conflict ? 'Проект изменён в другой вкладке. Откройте состояние сохранения.' : state.error,
+    );
+  } finally {
+    state.busy = false;
+    renderStatus();
+    if (!state.error && state.saved !== state.version) queueMicrotask(save);
+  }
+}
+function accept(remote, reset = true) {
+  state.project = remote.project;
+  state.revision = remote.revision;
+  state.saved = state.version;
+  state.error = '';
+  state.conflict = false;
+  state.trace = null;
+  state.traceToken++;
+  if (reset) {
+    state.selection = null;
+    state.undo = [];
+    state.redo = [];
+  }
+  state.processId = proc().id;
+  render();
+}
+function select(kind, id) {
+  state.selection = kind && id ? { kind, id } : null;
+  if (kind && !state.traceView) render();
+  else {
+    renderPanel();
+    renderDiagram();
+  }
+}
+function switchProcess(id, keepTrace = false) {
+  if (!state.project.processes.some((p) => p.id === id)) return;
+  state.processId = id;
+  state.selection = null;
+  state.mode = 'select';
+  state.placement = null;
+  if (!keepTrace) {
+    state.trace = null;
+    state.traceView = false;
+    state.traceStart = null;
+    state.traceData = null;
+    state.traceToken++;
+  }
+  document.body.classList.remove('mobile-open');
+  render();
+}
+function renderSidebar() {
+  const p = state.project,
+    visible = { show: ['eye', 'Показаны'], dim: ['dim', 'Приглушены'], hide: ['hide', 'Скрыты'] };
+  $('nav').innerHTML =
+    `<div class="sidebar-title"><h2>Обозреватель</h2>${tool('toggle-nav', 'Свернуть панель', 'panel')}</div><div class="sidebar-body">
+    <section class="side-group"><div class="side-head">Процессы <span class="count">${p.processes.length}</span>${tool('add-process', 'Новый процесс', 'plus')}</div>
+    ${p.processes.map((x) => `<button class="nav-row ${x.id === proc().id ? 'current' : ''}" aria-current="${x.id === proc().id ? 'page' : 'false'}" data-process="${esc(x.id)}">${icon('flow', 16)}<span>${esc(x.name)}</span></button>`).join('')}
+    <button class="nav-row secondary" data-action="links">${icon('link', 15)}Связи процессов</button></section><hr>
+    <section class="side-group"><div class="side-head">Данные <span class="count">${p.datasets.length}</span>${tool('add-data', 'Добавить данные', 'plus')}</div>
+    ${p.datasets
+      .map((d) => {
+        const v = state.visibility[d.id] || 'show';
+        return `<div class="data-row ${v}"><i class="swatch" style="--sw:${safeColor(d.color)}"></i><button class="data-name" data-data="${esc(d.id)}" title="Свойства данных">${esc(d.name)}</button><button class="iconbtn" data-visible="${esc(d.id)}" title="${visible[v][1]} · изменить видимость" aria-label="${esc(d.name)}. ${visible[v][1]}. Изменить видимость">${icon(visible[v][0], 14)}</button></div>`;
+      })
+      .join('')}</section>
+    </div><div class="sidebar-bottom"><button class="nav-row" data-action="help">${icon('help', 16)}Управление схемой</button></div>`;
+}
+function renderHeader() {
+  const p = proc();
+  $('projectName').innerHTML =
+    icon('folder', 17) + '<span>' + esc(state.project.name) + '</span>' + icon('down', 13);
+  $('topActions').innerHTML =
+    button('wiki', 'Wiki', 'wiki') + button('export', 'Экспорт', 'export', 'primary');
+  $('processHeader').innerHTML =
+    `<div class="process-title-line"><div class="inline-header">${tool('toggle-nav', 'Обозреватель', 'panel', 'mobile-nav')}<h1>${esc(p.name)}</h1></div>
+  <div class="title-buttons">${button('layout', 'Автовыравнивание', 'layout', 'small')}${tool('process-menu', 'Настройки процесса', 'dots')}</div></div>
+  <div class="statline">${counts(p).map(esc).join('<i class="bullet"></i>')}<i class="bullet"></i>${plural(p.sections.length, ['раздел', 'раздела', 'разделов'])}</div>
+  <div class="header-tabs"><button class="tab ${state.traceView ? '' : 'active'}" data-action="diagram">${icon('flow', 15)}Схема процесса</button>
+  <button class="tab ${state.traceView ? 'active' : ''}" data-action="trace">${icon('route', 15)}Трассировка данных</button></div>`;
+  document.title = p.name + ' · OpenProcess';
+}
+function renderTools() {
+  $('toolbar').innerHTML =
+    [
+      ['select', 'Выбор (V)', 'cursor'],
+      ['pan', 'Перемещение (H)', 'hand'],
+      ['connect', 'Соединить блоки (C)', 'connect'],
+    ]
+      .map(([key, label, glyph]) =>
+        tool('mode-' + key, label, glyph, state.mode === key ? 'active' : ''),
+      )
+      .join('') +
+    '<span class="divider"></span>' +
+    button('add-node', 'Блок', 'plus') +
+    tool('add-more', 'Добавить элемент', 'down') +
+    '<span class="divider"></span>' +
+    button('bpmn-palette', 'Палитра BPMN', 'layers', state.mode === 'place' ? 'active' : '') +
+    '<span class="divider"></span>' +
+    tool('undo', 'Отменить (Ctrl+Z)', 'undo') +
+    tool('redo', 'Повторить (Ctrl+Y)', 'redo');
+  $('toolbar').querySelector('[data-action=undo]').disabled = !state.undo.length;
+  $('toolbar').querySelector('[data-action=redo]').disabled = !state.redo.length;
+  $('zoomTools').innerHTML =
+    tool('zoom-out', 'Уменьшить', 'minus') +
+    `<span id="zoomValue">${Math.round(state.zoom * 100)}%</span>` +
+    tool('zoom-in', 'Увеличить', 'plus') +
+    '<span class="divider"></span>' +
+    tool('fit', 'Вся схема (F)', 'fit');
+  $('canvasHint').hidden = !['connect', 'place'].includes(state.mode);
+  $('canvasHint').textContent =
+    state.mode === 'place'
+      ? 'Укажите место на схеме для элемента «' +
+        notationById.get(state.placement?.type)?.name +
+        '». Esc — отмена'
+      : 'Выберите блок-источник, затем блок-получатель';
+  $('blankHint').hidden = state.mode === 'place' || !!(proc().nodes.length || proc().notes.length);
+  $('blankHint').innerHTML =
+    '<p>В этом процессе пока нет блоков</p>' +
+    button('add-node', 'Добавить первый блок', 'plus', 'primary');
+}
+function renderStatus() {
+  const dirty = state.saved !== state.version,
+    problem = !!state.error;
+  const msg = state.conflict
+    ? 'Конфликт версий'
+    : problem
+      ? 'Не удалось сохранить'
+      : state.busy
+        ? 'Сохранение…'
+        : dirty
+          ? 'Есть изменения'
+          : 'Сохранено';
+  $('statusbar').innerHTML =
+    `<button class="save-status ${problem ? 'warn' : ''}" data-action="save-status"><i class="status-dot"></i>${msg}</button><span class="right-status">${icon('server', 13)}Локальный сервер</span>`;
+}
+function renderDiagram() {
+  diagram.render(proc(), state.project.datasets, {
+    mode: state.mode,
+    selection: state.selection,
+    visibility: state.visibility,
+    trace: state.trace,
+  });
+}
+function prop(label, html) {
+  return `<div class="prop"><b>${label}</b>${html}</div>`;
+}
+function panelHead(title) {
+  return `<header class="panel-head"><h2>${title}</h2>${tool('close-panel', 'Закрыть панель', 'x')}</header>`;
+}
+function renderPanel() {
+  const panel = $('inspector'),
+    s = state.selection,
+    item = selected();
+  if (state.traceView) {
+    panel.hidden = false;
+    panel.innerHTML = tracePanel();
+    return;
+  }
+  if (!s || !item) {
+    panel.hidden = true;
+    panel.innerHTML = '';
+    return;
+  }
+  const type = s.kind,
+    title = item.name || item.text || (type === 'edge' ? 'Передача данных' : '');
+  let details = '';
+  if (type === 'node') {
+    details =
+      prop('Тип блока', esc(kinds[item.kind])) +
+      (item.bpmnType ? prop('Фигура', esc(notationById.get(item.bpmnType)?.name)) : '') +
+      prop('Входные данные', '<div class="chip-list">' + chips(item.inputs) + '</div>') +
+      prop('Выходные данные', '<div class="chip-list">' + chips(item.outputs) + '</div>') +
+      prop('Преобразование', '<p>' + esc(item.transformation || 'Описание пока не заполнено.') + '</p>');
+    const section = proc().sections.find((x) => x.id === item.section);
+    if (section) details += prop('Раздел', esc(section.name));
+    const links = state.project.links.filter((l) => l.fromNode === item.id || l.toNode === item.id);
+    if (links.length)
+      details += prop(
+        'Связанные процессы',
+        links
+          .map((l) => {
+            const source = l.fromNode !== item.id,
+              processId = source ? l.fromProcess : l.toProcess,
+              nodeId = source ? l.fromNode : l.toNode;
+            return `<button class="btn small" data-jump="${esc(processId)}" data-node="${esc(nodeId)}">${icon('link', 14)}${esc(state.project.processes.find((p) => p.id === processId)?.name)}</button>`;
+          })
+          .join(''),
+      );
+  } else if (type === 'edge') {
+    details =
+      prop('Источник', esc(getNode(item.from)?.name || 'Свободный конец')) +
+      prop('Получатель', esc(getNode(item.to)?.name || 'Свободный конец')) +
+      prop('Данные', '<div class="chip-list">' + chips(item.data) + '</div>') +
+      prop(
+        'Крепление',
+        '<p>Потяните за точку на конце стрелки. Отпустите на границе блока для соединения или на поле для отсоединения.</p>',
+      );
+  } else if (type === 'section')
+    details = prop(
+      'Блоки',
+      proc()
+        .nodes.filter((n) => n.section === item.id)
+        .map((n) => '<p>' + esc(n.name) + '</p>')
+        .join('') || 'Раздел пуст',
+    );
+  panel.hidden = false;
+  panel.innerHTML =
+    panelHead(names[type]) +
+    `<h3 class="panel-title"><i class="panel-swatch" style="--sw:${safeColor(item.color)}"></i>${esc(title)}</h3>` +
+    details +
+    '<div class="panel-actions">' +
+    button('edit-selection', 'Изменить', 'edit', 'small') +
+    tool('delete-selection', 'Удалить', 'trash') +
+    '</div>' +
+    (type === 'node'
+      ? '<div class="node-context">' +
+        button('bpmn-append', 'Добавить следующий элемент', 'plus', 'small') +
+        button('bpmn-replace', 'Заменить фигуру', 'layers', 'small') +
+        button('bpmn-connect', 'Соединить с…', 'connect', 'small') +
+        '</div>'
+      : '') +
+    (type === 'node' && (item.inputs.length || item.outputs.length)
+      ? '<div class="prop">' + button('trace', 'Проследить данные', 'route', 'small') + '</div>'
+      : '');
+}
+function tracePanel() {
+  const p = state.project,
+    starters = p.processes.flatMap((process) =>
+      process.nodes.filter((n) => n.inputs.length || n.outputs.length).map((n) => ({ process, n })),
+    );
+  if (!starters.length)
+    return (
+      panelHead('Трассировка') +
+      '<p class="muted">Укажите входные или выходные данные хотя бы у одного блока.</p>'
+    );
+  let start =
+    starters.find((s) => s.n.id === state.traceStart) ||
+    starters.find((s) => s.process.id === proc().id) ||
+    starters[0];
+  state.traceStart = start.n.id;
+  const data = ids([...new Set([...start.n.outputs, ...start.n.inputs])]);
+  if (!data.some((d) => d.id === state.traceData)) state.traceData = data[0]?.id;
+  const dir = [
+    { id: 'both', name: 'Весь маршрут' },
+    { id: 'upstream', name: 'До выбранных данных' },
+    { id: 'downstream', name: 'После выбранных данных' },
+  ];
+  const rows = state.trace?.steps
+    .map((s) => {
+      const process = p.processes.find((x) => x.id === s.processId),
+        n = getNode(s.nodeId, process);
+      return `<div class="step-row"><div><small class="muted">${esc(process.name)}</small><br><button data-trace-jump="${esc(process.id)}" data-node="${esc(n.id)}">${esc(n.name)} ${icon('right', 12)}</button><p>${esc(s.transformation)}</p><div>${s.inputs.length ? 'Вход ' + chips(s.inputs) : ''}</div><div>${s.outputs.length ? 'Выход ' + chips(s.outputs) : ''}</div></div></div>`;
+    })
+    .join('');
+  return (
+    panelHead('Трассировка') +
+    `<label class="field">Начальный блок<select id="traceStart">${p.processes
+      .map(
+        (process) =>
+          `<optgroup label="${esc(process.name)}">${options(
+            starters.filter((s) => s.process === process).map((s) => s.n),
+            start.n.id,
+          )}</optgroup>`,
+      )
+      .join('')}</select></label>
+    <label class="field">Данные<select id="traceData">${options(data, state.traceData)}</select></label><label class="field">Направление<select id="traceDirection">${options(dir, state.direction)}</select></label>${button('run-trace', 'Показать маршрут', 'route', 'primary')}
+    ${rows ? `<div class="trace-status field-title">${plural(state.trace.steps.length, ['этап', 'этапа', 'этапов'])}</div>${rows}` : ''}`
+  );
+}
+function render() {
+  if (!state.project) return;
+  renderSidebar();
+  renderHeader();
+  renderTools();
+  renderPanel();
+  renderDiagram();
+  renderStatus();
+}
+async function trace() {
+  const start = state.project.processes.find((p) => p.nodes.some((n) => n.id === state.traceStart));
+  if (!start || !state.traceData) return;
+  const token = ++state.traceToken;
+  const r = await api('trace', {
+    project: state.project,
+    processId: start.id,
+    nodeId: state.traceStart,
+    dataId: state.traceData,
+    direction: state.direction,
+  });
+  if (token !== state.traceToken) return;
+  state.trace = { ...r, nodes: new Set(r.nodes), edges: new Set(r.edges), links: new Set(r.links) };
+  renderPanel();
+  renderDiagram();
+}
+function closeTrace() {
+  state.trace = null;
+  state.traceView = false;
+  state.traceToken++;
+  state.selection = null;
+  render();
+}
+function menu(anchor, items) {
+  const m = $('menu');
+  m.classList.remove('bpmn-palette');
+  m.innerHTML = items
+    .map((entry) => (entry ? button(entry[0], entry[1], entry[2], 'flat') : '<hr>'))
+    .join('');
+  showPopup(anchor);
+}
+function showPopup(anchor) {
+  const m = $('menu');
+  menuAnchor = anchor;
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect(),
+    w = m.offsetWidth,
+    h = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(r.left, innerWidth - w - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(r.bottom + 5, innerHeight - h - 6)) + 'px';
+  m.querySelector('button')?.focus();
+}
+function openPalette(anchor, purpose = 'create') {
+  if (menuAnchor === anchor && !$('menu').hidden) {
+    closeMenu();
+    return;
+  }
+  const node = purpose === 'create' ? null : selected();
+  if (purpose !== 'create' && state.selection?.kind !== 'node') return;
+  paletteContext = { purpose, processId: proc().id, sourceId: node?.id };
+  const m = $('menu');
+  m.classList.add('bpmn-palette');
+  const title = { create: 'Палитра BPMN', append: 'Следующий элемент', replace: 'Заменить фигуру' }[
+    purpose
+  ];
+  m.innerHTML =
+    '<header><h2>' +
+    title +
+    '</h2>' +
+    tool('close-palette', 'Закрыть палитру', 'x') +
+    '</header>' +
+    paletteMarkup(purpose === 'replace' ? node.bpmnType || 'card' : null, purpose === 'replace');
+  showPopup(anchor);
+}
+function chooseType(type) {
+  const ctx = paletteContext;
+  closeMenu();
+  if (!ctx || ctx.processId !== proc().id) return;
+  const source = ctx.sourceId ? getNode(ctx.sourceId) : null;
+  if (ctx.purpose !== 'create' && !source) return;
+  if (ctx.purpose === 'replace') {
+    change(() => {
+      if (type === 'card') delete source.bpmnType;
+      else source.bpmnType = type;
+    });
+    return;
+  }
+  state.placement = { type, sourceId: source?.id };
+  state.selection = null;
+  state.traceView = false;
+  state.trace = null;
+  state.traceToken++;
+  state.mode = 'place';
+  render();
+  $('canvas').querySelector('.op-diagram')?.focus({ preventScroll: true });
+}
+function closeMenu() {
+  if (!$('menu').hidden) {
+    $('menu').hidden = true;
+    menuAnchor?.focus?.();
+  }
+}
+async function wiki() {
+  let configured = state.status.aiConfigured;
+  if (!configured) {
+    state.status = await api('status');
+    configured = state.status.aiConfigured;
+  }
+  const p = state.project;
+  const text = configured
+    ? 'Генерация отправит текущую модель процессов и данных настроенному провайдеру ИИ. Результат можно скачать в Markdown.'
+    : 'На сервере задайте <code>OPENPROCESS_AI_URL</code> и <code>OPENPROCESS_AI_MODEL</code>. Для провайдера с авторизацией также задайте <code>OPENPROCESS_AI_KEY</code>. Перезапустите OpenProcess.exe, чтобы применить настройки.';
+  function drawWiki() {
+    const out = $('wikiText'),
+      wiki = p.wiki;
+    if (!out || typeof wiki?.text !== 'string') return;
+    let list;
+    for (const line of wiki.text.split(/\r?\n/)) {
+      const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+      const bullet = /^\s*(?:[-*+]\s+|\d+\.\s+)(.+)$/.exec(line);
+      if (bullet) {
+        if (!list) {
+          list = document.createElement('ul');
+          out.append(list);
+        }
+        const item = document.createElement('li');
+        item.textContent = bullet[1];
+        list.append(item);
+        continue;
+      }
+      list = null;
+      if (!line.trim()) continue;
+      const el = document.createElement(heading ? 'h' + Math.min(4, heading[1].length + 1) : 'p');
+      el.textContent = heading ? heading[2] : line;
+      out.append(el);
+    }
+  }
+  const downloadButton = button('wiki-download', 'Скачать Markdown', 'export', 'small');
+  forms.modal(
+    'Wiki проекта',
+    `<div class="notice">${text}</div>${p.wiki?.text ? downloadButton : ''}<article id="wikiText" class="wiki-output"></article>`,
+    configured
+      ? async (f) => {
+          const btn = f.querySelector('[type=submit]');
+          btn.textContent = 'Генерация…';
+          try {
+            const version = state.version;
+            const result = await api('wiki', { project: p });
+            if (state.project !== p || state.version !== version)
+              throw new Error('Открытый проект изменился. Повторите генерацию для текущей модели.');
+            change(() => {
+              p.wiki = { text: result.text, generatedAt: new Date().toISOString() };
+            });
+            if ($('dialog').open && $('wikiText')) {
+              $('wikiText').replaceChildren();
+              drawWiki();
+              $('dialogFoot').innerHTML = downloadButton + button('close-dialog', 'Закрыть', 'check');
+            } else toast('Wiki сохранена в проекте');
+          } finally {
+            btn.textContent = 'Сформировать Wiki';
+          }
+          return false;
+        }
+      : null,
+    {
+      wide: true,
+      kicker: p.name,
+      save: p.wiki?.text ? 'Обновить Wiki' : 'Сформировать Wiki',
+      onReady: drawWiki,
+    },
+  );
+}
+function help() {
+  forms.modal(
+    'Управление схемой',
+    `<div class="help-grid">
+    <b>Блок</b><span>Перетащите для перемещения. Двойной щелчок открывает свойства и правила преобразования.</span>
+    <b>Стрелка</b><span>Протяните линию от точки на границе блока или выберите два блока инструментом соединения.</span>
+    <b>Крепление</b><span>Выберите стрелку и перетащите её конец на нужную сторону блока. Чтобы оставить конец свободным, отпустите его на поле.</span>
+    <b>Видимость</b><span>Значок глаза в каталоге переключает три состояния — показать, приглушить и скрыть.</span>
+    <b>Трассировка</b><span>Выберите блок, данные и направление. Подсветка показывает маршрут, в списке этапов видны преобразования.</span>
+    <b>V / H / C</b><span>Выбор, перемещение поля и соединение.</span>
+    <b>Колесо / F</b><span>Изменить масштаб или показать всю схему.</span>
+    <b>Ctrl+Z / Ctrl+Y</b><span>Отменить или повторить изменение.</span></div>`,
+    null,
+    { wide: true, kicker: 'OpenProcess' },
+  );
+}
+function saveInfo() {
+  if (state.conflict) {
+    forms.modal(
+      'Проект изменён на сервере',
+      '<p class="field-note">Скачайте свою версию в JSON перед загрузкой общей версии. Загрузка заменит изменения в этой вкладке.</p>',
+      async () => {
+        const r = await api('project');
+        accept(r);
+      },
+      {
+        save: 'Загрузить общую версию',
+        foot:
+          button('json', 'Скачать свою версию', 'export') +
+          '<button class="btn primary" type="submit">Загрузить общую версию</button>',
+      },
+    );
+  } else if (state.error) {
+    forms.modal(
+      'Ошибка сохранения',
+      '<p>' + esc(state.error) + '</p>',
+      async () => {
+        await save();
+        if (state.error) throw new Error(state.error);
+      },
+      { save: 'Повторить' },
+    );
+  } else
+    forms.modal(
+      'Хранение проекта',
+      `<p>Проект сохраняется на компьютере, где запущен OpenProcess.exe.</p><div class="prop"><b>Адреса редактора</b>${(state.status.lanUrls?.length ? state.status.lanUrls : [location.origin]).map((url) => '<p><code>' + esc(url) + '</code></p>').join('')}</div>`,
+      null,
+      { kicker: state.project.name },
+    );
+}
+const actions = {
+  'close-dialog': () => $('dialog').close(),
+  about: () =>
+    forms.modal('OpenProcess', '<p>Редактор процессов и маршрутов данных для локальной сети.</p>'),
+  help,
+  project: () => forms.project(),
+  'add-process': () => forms.process(),
+  'add-data': () => forms.dataset(),
+  'add-node': () => forms.node(),
+  'bpmn-palette': (b) => openPalette(b),
+  'bpmn-append': (b) => openPalette(b, 'append'),
+  'bpmn-replace': (b) => openPalette(b, 'replace'),
+  'bpmn-connect': () => {
+    const node = selected();
+    if (state.selection?.kind !== 'node' || !node) return;
+    state.mode = 'connect';
+    state.placement = null;
+    renderTools();
+    renderDiagram();
+    diagram.beginConnection(node.id);
+    $('canvasHint').textContent = 'Выберите блок-получатель';
+  },
+  'close-palette': closeMenu,
+  'add-section': () => forms.section(),
+  'add-note': () => forms.note(),
+  links: () => forms.links(),
+  'toggle-nav': () => {
+    document.body.classList.toggle(innerWidth <= 820 ? 'mobile-open' : 'sidebar-collapsed');
+  },
+  'add-more': (b) =>
+    menu(b, [
+      ['add-node', 'Блок', 'block'],
+      ['add-note', 'Надпись', 'note'],
+      ['add-section', 'Раздел', 'section'],
+    ]),
+  'process-menu': (b) =>
+    menu(b, [
+      ['edit-process', 'Свойства процесса', 'edit'],
+      ['sections', 'Разделы', 'section'],
+      ['links', 'Связи процессов', 'link'],
+    ]),
+  'edit-process': () => forms.process(proc().id),
+  sections: () => {
+    forms.modal(
+      'Разделы процесса',
+      proc()
+        .sections.map(
+          (s) =>
+            `<div class="list-item"><div>${chip(s)}</div><button type="button" class="iconbtn" data-section="${esc(s.id)}" aria-label="Изменить">${icon('edit')}</button></div>`,
+        )
+        .join('') || '<p class="muted">В этом процессе пока нет разделов.</p>',
+      null,
+      { foot: button('add-section', 'Добавить раздел', 'plus', 'primary') },
+    );
+  },
+  undo: () => historyMove(true),
+  redo: () => historyMove(false),
+  fit: () => diagram.fit(),
+  'zoom-out': () => diagram.zoomBy(1 / 1.2),
+  'zoom-in': () => diagram.zoomBy(1.2),
+  'edit-selection': () => {
+    if (selected()) forms.edit(state.selection.kind, state.selection.id);
+  },
+  'delete-selection': () => {
+    const i = selected();
+    if (i) forms.confirmRemove(state.selection.kind, i.id, i.name || i.text || 'Стрелка');
+  },
+  'close-panel': () => (state.traceView ? closeTrace() : select(null, null)),
+  diagram: closeTrace,
+  trace: async () => {
+    const n = state.selection?.kind === 'node' ? selected() : null;
+    if (n) state.traceStart = n.id;
+    state.traceView = true;
+    render();
+    await trace();
+  },
+  'run-trace': trace,
+  layout: async () => {
+    const p = proc(),
+      version = state.version;
+    const result = await api('layout', { project: state.project, processId: p.id });
+    if (state.version !== version || proc() !== p)
+      throw new Error('Схема изменилась. Повторите выравнивание.');
+    const positions = new Map(result.process.nodes.map((n) => [n.id, n]));
+    change(() => {
+      for (const node of p.nodes) {
+        const position = positions.get(node.id);
+        node.x = position.x;
+        node.y = position.y;
+      }
+    });
+    diagram.fit();
+  },
+  export: (b) =>
+    menu(b, [
+      ['json', 'Скачать JSON', 'code'],
+      ['excel', 'Скачать Excel', 'table'],
+      ['print', 'Печать / PDF', 'print'],
+      null,
+      ['import', 'Импорт JSON', 'upload'],
+    ]),
+  json: () =>
+    download(JSON.stringify(state.project, null, 2), state.project.name + '.json', 'application/json'),
+  excel: async () => {
+    const p = state.project;
+    download(await api('excel', { project: p }, undefined, true), p.name + '.xlsx');
+  },
+  print: () => diagram.print(),
+  import: () => $('file').click(),
+  wiki,
+  'wiki-download': () => {
+    if (state.project.wiki?.text)
+      download(
+        state.project.wiki.text,
+        state.project.name + ' — Wiki.md',
+        'text/markdown;charset=utf-8',
+      );
+  },
+  'save-status': saveInfo,
+};
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!$('menu').contains(e.target) && menuAnchor !== b) closeMenu();
+  if (!b || b.disabled) return;
+  try {
+    if (b.dataset.bpmnType) return chooseType(b.dataset.bpmnType);
+    if (b.dataset.process) return switchProcess(b.dataset.process);
+    if (b.dataset.jump || b.dataset.traceJump) {
+      switchProcess(b.dataset.jump || b.dataset.traceJump, !!b.dataset.traceJump);
+      select('node', b.dataset.node);
+      diagram.centerOn(b.dataset.node);
+      return;
+    }
+    if (b.dataset.data) return forms.dataset(b.dataset.data);
+    if (b.dataset.section) return forms.section(b.dataset.section);
+    if (b.dataset.visible) {
+      const id = b.dataset.visible;
+      state.visibility[id] = { show: 'dim', dim: 'hide', hide: 'show' }[state.visibility[id] || 'show'];
+      renderSidebar();
+      renderDiagram();
+      return;
+    }
+    const a = b.dataset.action;
+    if (!a) return;
+    if ($('menu').contains(b)) closeMenu();
+    if (a.startsWith('mode-')) {
+      state.mode = a.slice(5);
+      renderTools();
+      renderDiagram();
+      return;
+    }
+    await actions[a]?.(b);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+document.addEventListener('change', (e) => {
+  const name = { traceStart: 'traceStart', traceData: 'traceData', traceDirection: 'direction' }[
+    e.target.id
+  ];
+  if (name) {
+    state[name] = e.target.value;
+    state.trace = null;
+    state.traceToken++;
+    renderPanel();
+    renderDiagram();
+  }
+});
+$('file').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 16 * 1024 * 1024) throw new Error('Размер файла превышает 16 МиБ.');
+    const imported = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+    if (
+      new Blob([JSON.stringify({ project: imported, revision: state.revision })]).size >
+      4 * 1024 * 1024
+    )
+      throw new Error('Размер модели превышает 4 МиБ.');
+    await api('validate', { project: imported });
+    forms.modal(
+      'Импортировать проект?',
+      `<p>Проект «${esc(imported.name)}» заменит открытую модель. В файле процессов — ${imported.processes.length}, наборов данных — ${imported.datasets.length}.</p>`,
+      () => {
+        change(() => {
+          state.project = imported;
+        });
+        switchProcess(imported.processes[0].id);
+      },
+      { save: 'Импортировать' },
+    );
+  } catch (err) {
+    forms.modal('Ошибка импорта', '<p>' + esc(err.message) + '</p>');
+  }
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeMenu();
+    if (!$('dialog').open) {
+      state.mode = 'select';
+      document.body.classList.remove('mobile-open');
+      renderTools();
+      renderDiagram();
+    }
+    return;
+  }
+  if (
+    !state.project ||
+    $('dialog').open ||
+    e.target.closest('input,textarea,select,[contenteditable=true]')
+  )
+    return;
+  const key = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (['z', 'y', 's'].includes(key)) {
+      e.preventDefault();
+      if (key === 's') save();
+      else historyMove(key === 'z' && !e.shiftKey);
+    }
+    return;
+  }
+  if (key === 'delete') actions['delete-selection']();
+  if (key === 'f') diagram.fit();
+  if (['v', 'h', 'c'].includes(key)) {
+    state.mode = { v: 'select', h: 'pan', c: 'connect' }[key];
+    renderTools();
+    renderDiagram();
+  }
+});
+window.addEventListener('beforeunload', (e) => {
+  if (state.version !== state.saved) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+async function init() {
+  try {
+    const [r, status] = await Promise.all([api('project'), api('status')]);
+    state.status = status;
+    if (r.project) accept(r);
+    else {
+      state.project = demo();
+      state.processId = proc().id;
+      state.revision = r.revision;
+      state.version++;
+      render();
+      await save();
+      if (state.conflict && state.version === 1) {
+        const first = await api('project');
+        if (state.version === 1 && first.project) accept(first);
+      }
+    }
+  } catch (e) {
+    forms.modal(
+      'Не удалось открыть проект',
+      '<p>' + esc(e.message) + '</p>',
+      () => {
+        location.reload();
+      },
+      { save: 'Повторить' },
+    );
+  }
+}
+init();
+// Never replace an editable snapshot while the user has a form or a pointer gesture open.
+setInterval(async () => {
+  if (
+    !state.project ||
+    document.hidden ||
+    !document.hasFocus() ||
+    $('dialog').open ||
+    diagram.drag ||
+    state.busy ||
+    state.conflict ||
+    state.version !== state.saved
+  )
+    return;
+  const version = state.version,
+    revision = state.revision;
+  try {
+    const remote = await api('project');
+    if (
+      remote.revision !== revision &&
+      remote.project &&
+      version === state.version &&
+      revision === state.revision &&
+      !$('dialog').open &&
+      !diagram.drag
+    )
+      accept(remote);
+  } catch {
+    /* Next refresh or explicit save can recover a transient LAN outage. */
+  }
+}, 12000);

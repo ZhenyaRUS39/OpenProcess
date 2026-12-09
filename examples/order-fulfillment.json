@@ -1,0 +1,300 @@
+{
+  "version": 1,
+  "name": "Операции магазина",
+  "datasets": [
+    {
+      "id": "request",
+      "name": "Заявка",
+      "color": "#5366bc"
+    },
+    {
+      "id": "items",
+      "name": "Состав заказа",
+      "color": "#9064bb"
+    },
+    {
+      "id": "stock",
+      "name": "Остатки",
+      "color": "#3b8e81"
+    },
+    {
+      "id": "decision",
+      "name": "Решение",
+      "color": "#aa7633"
+    },
+    {
+      "id": "confirmed",
+      "name": "К исполнению",
+      "color": "#368e76"
+    },
+    {
+      "id": "rejected",
+      "name": "Отказ",
+      "color": "#b66a77"
+    }
+  ],
+  "links": [],
+  "processes": [
+    {
+      "id": "order",
+      "name": "Исполнение заказа",
+      "sections": [
+        {
+          "id": "fulfillment",
+          "name": "Исполнение подтверждённого заказа",
+          "color": "#87b7a4"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "request-in",
+          "name": "Заказ поступил",
+          "kind": "input",
+          "shape": "round",
+          "bpmnType": "start",
+          "x": 0,
+          "y": 60,
+          "color": "#36896f",
+          "inputs": [],
+          "outputs": [
+            "request"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": false,
+          "section": "",
+          "transformation": ""
+        },
+        {
+          "id": "inspect",
+          "name": "Проверить заказ",
+          "kind": "step",
+          "shape": "round",
+          "bpmnType": "task",
+          "x": 290,
+          "y": 50,
+          "color": "#5366ae",
+          "inputs": [
+            "request",
+            "items",
+            "stock"
+          ],
+          "outputs": [
+            "decision"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": true,
+          "section": "",
+          "transformation": "Сверяет позиции заказа с остатками товара."
+        },
+        {
+          "id": "choice",
+          "name": "Заказ доступен?",
+          "kind": "step",
+          "shape": "round",
+          "bpmnType": "exclusive",
+          "x": 605,
+          "y": 55,
+          "color": "#a87a38",
+          "inputs": [
+            "decision"
+          ],
+          "outputs": [
+            "rejected",
+            "confirmed"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": true,
+          "section": "",
+          "transformation": ""
+        },
+        {
+          "id": "rejected-end",
+          "name": "Заказ отклонён",
+          "kind": "output",
+          "shape": "round",
+          "bpmnType": "end",
+          "x": 925,
+          "y": 60,
+          "color": "#b66a77",
+          "inputs": [
+            "rejected"
+          ],
+          "outputs": [],
+          "collapsedInputs": true,
+          "collapsedOutputs": true,
+          "section": "",
+          "transformation": ""
+        },
+        {
+          "id": "split",
+          "name": "Начать исполнение",
+          "kind": "step",
+          "shape": "round",
+          "bpmnType": "parallel",
+          "x": 605,
+          "y": 380,
+          "color": "#348576",
+          "inputs": [
+            "confirmed"
+          ],
+          "outputs": [
+            "confirmed"
+          ],
+          "collapsedInputs": true,
+          "collapsedOutputs": true,
+          "section": "fulfillment",
+          "transformation": ""
+        },
+        {
+          "id": "invoice",
+          "name": "Выставить счёт",
+          "kind": "step",
+          "shape": "round",
+          "bpmnType": "task",
+          "x": 288,
+          "y": 376,
+          "color": "#7771b1",
+          "inputs": [
+            "confirmed"
+          ],
+          "outputs": [],
+          "collapsedInputs": true,
+          "collapsedOutputs": true,
+          "section": "fulfillment",
+          "transformation": ""
+        },
+        {
+          "id": "reserve",
+          "name": "Резервировать товар",
+          "kind": "step",
+          "shape": "round",
+          "bpmnType": "subprocess",
+          "x": 925,
+          "y": 376,
+          "color": "#428c83",
+          "inputs": [
+            "confirmed"
+          ],
+          "outputs": [],
+          "collapsedInputs": false,
+          "collapsedOutputs": true,
+          "section": "fulfillment",
+          "transformation": ""
+        }
+      ],
+      "edges": [
+        {
+          "id": "receive",
+          "from": "request-in",
+          "to": "inspect",
+          "data": [
+            "request"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#748299",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "verify",
+          "from": "inspect",
+          "to": "choice",
+          "data": [
+            "decision"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#748299",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "decline",
+          "from": "choice",
+          "to": "rejected-end",
+          "data": [
+            "rejected"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#748299",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "accept",
+          "from": "choice",
+          "to": "split",
+          "data": [
+            "confirmed"
+          ],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#748299",
+          "fromPort": {
+            "side": "bottom",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "top",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "bill",
+          "from": "split",
+          "to": "invoice",
+          "data": [],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#748299",
+          "fromPort": {
+            "side": "left",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "allocate",
+          "from": "split",
+          "to": "reserve",
+          "data": [],
+          "style": "orthogonal",
+          "width": 2,
+          "color": "#748299",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

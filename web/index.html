@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f9f9fc" />
+    <title>OpenProcess — редактор процессов</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23585bd8'/%3E%3Cpath d='M9 13h14v9H9zM17 19h14v9H17z' stroke='white' fill='none' stroke-width='3'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="canvas.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <button class="brand" data-action="about" title="Об OpenProcess">
+        <svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="10" fill="#5757cf" />
+          <path
+            d="M8.5 12h15v10h-15zM16.5 18h15v10h-15z"
+            fill="none"
+            stroke="white"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          /></svg
+        ><strong>OpenProcess</strong>
+      </button>
+      <span class="brand-separator"></span
+      ><button class="project-name" data-action="project" id="projectName"></button>
+      <div class="top-actions" id="topActions"></div>
+    </header>
+    <div class="workspace">
+      <aside id="nav" class="sidebar" aria-label="Обозреватель проекта"></aside>
+      <main>
+        <div class="process-header" id="processHeader"></div>
+        <div class="workarea">
+          <div class="surface">
+            <div id="canvas" aria-label="Схема процесса"></div>
+            <div
+              class="floating toolbar"
+              id="toolbar"
+              role="toolbar"
+              aria-label="Инструменты схемы"
+            ></div>
+            <div class="floating zoom-controls" id="zoomTools"></div>
+            <div id="canvasHint" class="canvas-hint" hidden></div>
+            <div id="blankHint" class="blank-hint" hidden></div>
+          </div>
+          <aside id="inspector" class="inspector" hidden aria-label="Инспектор"></aside>
+        </div>
+        <footer id="statusbar"></footer>
+      </main>
+    </div>
+    <dialog id="dialog">
+      <form id="dialogForm">
+        <header class="dialog-head">
+          <div>
+            <div id="dialogKicker" class="eyebrow"></div>
+            <h2 id="dialogTitle"></h2>
+          </div>
+          <button type="button" class="iconbtn" data-action="close-dialog" aria-label="Закрыть">
+            ×
+          </button>
+        </header>
+        <div class="dialog-body" id="dialogBody"></div>
+        <div id="dialogError" class="form-error" role="alert" hidden></div>
+        <div id="dialogFoot" class="dialog-foot"></div>
+      </form>
+    </dialog>
+    <div id="menu" class="menu" hidden></div>
+    <input type="file" accept="application/json,.json" id="file" hidden />
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

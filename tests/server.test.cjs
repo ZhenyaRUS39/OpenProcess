@@ -1,0 +1,205 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+
+const exe = process.env.OPENPROCESS_TEST_EXE || path.resolve(__dirname, '..', 'OpenProcess.exe');
+const project = {
+  version: 1,
+  name: 'Тестовый проект',
+  datasets: [],
+  links: [],
+  processes: [{ id: 'p', name: 'Процесс', nodes: [], edges: [], sections: [], notes: [] }],
+};
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const bind = async (server) => {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return server.address().port;
+};
+async function tempData(t) {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'openprocess-test-'));
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  return folder;
+}
+async function launch(folder, settings = {}) {
+  assert.ok(await fs.stat(exe).catch(() => null), 'OpenProcess executable must be built');
+  const reserve = http.createServer();
+  const port = await bind(reserve);
+  await new Promise((resolve) => reserve.close(resolve));
+  const base = 'http://127.0.0.1:' + port;
+  const env = {
+    ...process.env,
+    OPENPROCESS_AI_URL: '',
+    OPENPROCESS_AI_MODEL: '',
+    OPENPROCESS_AI_KEY: '',
+    ...settings,
+  };
+  const child = spawn(exe, ['--port', String(port), '--data-dir', folder, '--no-browser'], {
+    env,
+    windowsHide: true,
+  });
+  let output = '';
+  child.stdout.on('data', (data) => {
+    output += data;
+  });
+  child.stderr.on('data', (data) => {
+    output += data;
+  });
+  const done = once(child, 'exit');
+  const stop = async () => {
+    child.kill();
+    await done;
+  };
+  for (let attempt = 0; attempt < 80; attempt++) {
+    if (child.exitCode !== null) assert.fail('Server exited during startup: ' + output);
+    if (
+      await fetch(base + '/api/status').then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return { base, stop };
+    await pause(75);
+  }
+  await stop();
+  assert.fail('Server failed to accept requests: ' + output);
+}
+function api(base, route, body, method = 'POST', headers = {}) {
+  return fetch(base + '/api/' + route, {
+    method,
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...headers },
+  });
+}
+
+test('embedded application, validation, Excel, guarded writes, concurrent revisions and recovery', async (t) => {
+  const folder = await tempData(t);
+  let app = await launch(folder);
+  try {
+    const { base } = app;
+    assert.match(await (await fetch(base + '/')).text(), /OpenProcess/i);
+    const web = path.resolve(__dirname, '..', 'web');
+    for (const relative of await fs.readdir(web, { recursive: true })) {
+      const file = path.join(web, relative);
+      if (!(await fs.stat(file)).isFile()) continue;
+      const response = await fetch(
+        base + '/' + relative.split(path.sep).map(encodeURIComponent).join('/'),
+      );
+      assert.equal(response.status, 200, relative);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), await fs.readFile(file), relative);
+    }
+    assert.deepEqual(await (await fetch(base + '/api/project')).json(), { revision: 0, project: null });
+    assert.equal((await (await fetch(base + '/api/status')).json()).aiConfigured, false);
+    assert.equal((await api(base, 'wiki', { project })).status, 503);
+    assert.equal((await api(base, 'validate', { project })).status, 200);
+    assert.equal((await api(base, 'validate', { project: {} })).status, 422);
+    assert.equal((await api(base, 'project', { revision: 0, project: {} }, 'PUT')).status, 422);
+    assert.equal(
+      (
+        await api(base, 'project', { revision: 0, project }, 'PUT', {
+          Origin: 'https://foreign.invalid',
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await api(base, 'project', { revision: 0, project }, 'PUT', { 'Content-Type': 'text/plain' }))
+        .status,
+      415,
+    );
+    assert.equal((await api(base, 'layout', { project, processId: 'p' })).status, 200);
+    assert.equal((await api(base, 'layout', { project, processId: 'absent' })).status, 422);
+    const excel = await api(base, 'excel', { project });
+    assert.match(excel.headers.get('content-type'), /spreadsheetml/);
+    assert.equal(Buffer.from(await excel.arrayBuffer()).readUInt32LE(), 0x04034b50);
+    const writes = await Promise.all(
+      [0, 1].map(() => api(base, 'project', { revision: 0, project }, 'PUT', { Origin: base })),
+    );
+    assert.deepEqual(writes.map((r) => r.status).sort(), [200, 409]);
+    for (const response of writes) assert.equal((await response.json()).revision, 1);
+    const next = { ...project, name: 'Измененный проект' };
+    assert.equal((await api(base, 'project', { revision: 1, project: next }, 'PUT')).status, 200);
+    await app.stop();
+    app = await launch(folder);
+    assert.deepEqual(await (await fetch(app.base + '/api/project')).json(), {
+      revision: 2,
+      project: next,
+    });
+    assert.equal(
+      JSON.parse(await fs.readFile(path.join(folder, 'project.json.bak'), 'utf8')).revision,
+      1,
+    );
+  } finally {
+    await app.stop();
+  }
+});
+
+test('AI uses configured server URL, authenticates there and returns only wiki text', async (t) => {
+  let received;
+  const stub = http.createServer(async (req, res) => {
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    received = { url: req.url, auth: req.headers.authorization, body: JSON.parse(Buffer.concat(parts)) };
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: '# Готовая вики' } }] }));
+  });
+  const port = await bind(stub);
+  const folder = await tempData(t);
+  try {
+    const app = await launch(folder, {
+      OPENPROCESS_AI_URL: 'http://127.0.0.1:' + port + '/v1/chat/completions',
+      OPENPROCESS_AI_MODEL: 'local',
+      OPENPROCESS_AI_KEY: 'local-test-token',
+    });
+    try {
+      const status = await (await fetch(app.base + '/api/status')).json();
+      assert.equal(status.aiConfigured, true);
+      assert.doesNotMatch(JSON.stringify(status), /local-test-token/);
+      const reply = await api(app.base, 'wiki', {
+        project: { ...project, wiki: { text: 'previous-wiki-only', generatedAt: '2026-01-01' } },
+      });
+      assert.equal(reply.status, 200);
+      assert.deepEqual(await reply.json(), { text: '# Готовая вики' });
+      assert.equal(received.url, '/v1/chat/completions');
+      assert.equal(received.auth, 'Bearer local-test-token');
+      assert.equal(received.body.model, 'local');
+      assert.match(JSON.stringify(received.body.messages), /Тестовый проект/);
+      assert.doesNotMatch(JSON.stringify(received.body.messages), /previous-wiki-only/);
+    } finally {
+      await app.stop();
+    }
+  } finally {
+    await new Promise((resolve) => stub.close(resolve));
+  }
+});
+
+test('the editor opens at an advertised IPv4 address assigned to this computer', async (t) => {
+  const app = await launch(await tempData(t));
+  try {
+    const status = await (await fetch(app.base + '/api/status')).json();
+    const addresses = new Set(
+      Object.values(os.networkInterfaces())
+        .flat()
+        .filter((iface) => iface?.family === 'IPv4' && !iface.internal)
+        .map((iface) => iface.address),
+    );
+    if (!addresses.size) {
+      t.skip('No LAN IPv4 interface');
+      return;
+    }
+    const urls = status.lanUrls.map((url) => new URL(url)).filter((url) => addresses.has(url.hostname));
+    const lan = urls.find((url) => url.hostname.startsWith('192.168.')) || urls[0];
+    assert.ok(lan, 'Status should advertise a local IPv4 address');
+    const response = await fetch(lan, { signal: AbortSignal.timeout(4000) });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /OpenProcess/i);
+    t.diagnostic('HTTP 200 on ' + lan);
+  } finally {
+    await app.stop();
+  }
+});

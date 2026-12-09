@@ -1,0 +1,222 @@
+// Run against the packaged application with an isolated project and a local AI fixture.
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { checkBpmn } from './bpmn-browser.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const app = process.env.OPENPROCESS_TEST_EXE || fileURLToPath(new URL('../OpenProcess.exe', import.meta.url));
+const dir = await mkdtemp(join(tmpdir(), 'openprocess-ui-'));
+let sentProject;
+const ai = createServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  sentProject = JSON.parse(JSON.parse(body).messages[1].content);
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(
+    JSON.stringify({
+      choices: [{ message: { content: '# Модель заказа\n\nЗаявка поступает в блок приёма.' } }],
+    }),
+  );
+});
+ai.listen(0, '127.0.0.1');
+await once(ai, 'listening');
+const probe = createServer();
+probe.listen(0, '127.0.0.1');
+await once(probe, 'listening');
+const port = probe.address().port;
+await new Promise((r) => probe.close(r));
+const child = spawn(app, ['--no-browser', '--port', String(port), '--data-dir', dir], {
+  windowsHide: true,
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: {
+    ...process.env,
+    OPENPROCESS_AI_URL: 'http://127.0.0.1:' + ai.address().port + '/chat/completions',
+    OPENPROCESS_AI_MODEL: 'ui-test',
+    OPENPROCESS_AI_KEY: '',
+  },
+});
+let log = '';
+child.stderr.on('data', (s) => (log += s));
+const origin = 'http://127.0.0.1:' + port;
+let browser;
+try {
+  for (let i = 0; i < 80; i++) {
+    if (
+      await fetch(origin + '/api/status')
+        .then((r) => r.ok)
+        .catch(() => false)
+    )
+      break;
+    if (child.exitCode !== null) throw Error('Executable stopped: ' + log);
+    await delay(90);
+  }
+  browser = await chromium.launch({
+    executablePath: process.env.OPENPROCESS_BROWSER || undefined,
+    headless: true,
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const action = (a) =>
+    page
+      .locator('button[data-action="' + a + '"]:visible')
+      .first()
+      .click();
+  const saveDialog = () => page.locator('#dialog [type=submit]').click();
+  const stored = async () => {
+    await page.waitForFunction(
+      () => document.querySelector('.save-status')?.textContent === 'Сохранено',
+    );
+    return (await (await fetch(origin + '/api/project')).json()).project;
+  };
+  await page.goto(origin);
+  await page.waitForSelector('.op-node');
+  assert.equal(await page.locator('.op-node').count(), 5);
+  await stored();
+  if (process.env.OPENPROCESS_SCREENSHOT)
+    await page.screenshot({ path: process.env.OPENPROCESS_SCREENSHOT });
+  console.log('Packaged application opened the order diagram');
+
+  await page.locator('[data-visible="raw"]').click();
+  assert.match(await page.locator('[data-visible="raw"]').getAttribute('title'), /Приглушены/);
+  await page.locator('[data-visible="raw"]').click();
+  assert.equal(await page.locator('.op-edge').count(), 4);
+  await page.locator('[data-visible="raw"]').click();
+  await action('trace');
+  await page.locator('#traceStart').selectOption('approve');
+  await page.locator('#traceData').selectOption('result');
+  await action('run-trace');
+  await page.waitForSelector('[data-trace-jump="shipping"]');
+  assert.equal(await page.locator('.step-row').count(), 7);
+  await page.locator('[data-trace-jump="shipping"]').last().click();
+  assert.equal(await page.locator('h1').innerText(), 'Отгрузка заказа');
+  await action('diagram');
+  await page.locator('[data-process="orders"]').click();
+  console.log('Data filtering and cross-process lineage passed');
+
+  await action('add-data');
+  await page.locator('input[name=name]').fill('Артикул');
+  await saveDialog();
+  await action('add-node');
+  await page.locator('input[name=name]').fill('Контроль');
+  await page.locator('input[name=inputs][value=order]').check();
+  await page.locator('input[name=outputs][value=total]').check();
+  await page.locator('textarea[name=transformation]').fill('Проверяет стоимость.');
+  await page.getByText('Зависимости выходов от входов', { exact: true }).click();
+  await page.locator('input[name=manual]').check();
+  await page.locator('[data-rule]').check();
+  await saveDialog();
+  let project = await stored();
+  const added = project.processes[0].nodes.find((n) => n.name === 'Контроль');
+  assert.deepEqual(added.rules, [{ input: 'order', output: 'total' }]);
+  // An outstanding layout must preserve the object edited by an already-open form.
+  let releaseLayout;
+  const gate = new Promise((resolve) => {
+    releaseLayout = resolve;
+  });
+  await page.route(
+    '**/api/layout',
+    async (route) => {
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await action('layout');
+  await action('edit-selection');
+  const layoutReady = page.waitForResponse('**/api/layout');
+  releaseLayout();
+  await layoutReady;
+  await page.locator('input[name=name]').fill('Контроль суммы');
+  await saveDialog();
+  assert.equal(
+    (await stored()).processes[0].nodes.find((n) => n.id === added.id).name,
+    'Контроль суммы',
+  );
+  await action('add-more');
+  await action('add-section');
+  await page.locator('input[name=name]').fill('Контроль качества');
+  await page.locator('input[name=members][value="' + added.id + '"]').check();
+  await saveDialog();
+  await action('add-more');
+  await action('add-note');
+  await page.locator('textarea[name=text]').fill('Проверка на входе');
+  await saveDialog();
+  await action('undo');
+  await action('redo');
+  await action('layout');
+  project = await stored();
+  assert.equal(project.processes[0].notes[0].text, 'Проверка на входе');
+  assert.equal(project.processes[0].notes[0].style, 'text');
+  assert.ok(project.processes[0].nodes.find((n) => n.id === added.id).section);
+  console.log('Node rules, sections, notes, undo/redo and layout passed');
+
+  await action('wiki');
+  await saveDialog();
+  await page.waitForSelector('#wikiText h2');
+  assert.equal(sentProject.name, project.name);
+  await action('close-dialog');
+  project = await stored();
+  assert.ok(project.wiki.text.includes('Модель заказа'));
+  await action('export');
+  const pending = page.waitForEvent('download');
+  await action('excel');
+  const excel = await pending;
+  const bytes = await readFile(await excel.path());
+  assert.equal(bytes.subarray(0, 2).toString(), 'PK');
+  await action('export');
+  const jsonFile = page.waitForEvent('download');
+  await action('json');
+  const file = await (await jsonFile).path();
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), project);
+  await page.locator('#file').setInputFiles({
+    name: 'project.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...project, name: 'Восстановленная модель' })),
+  });
+  await page.waitForSelector('#dialog [type=submit]');
+  await saveDialog();
+  project = await stored();
+  assert.equal(project.name, 'Восстановленная модель');
+  await page.reload();
+  await page.waitForSelector('.op-node');
+  await action('wiki');
+  assert.match(await page.locator('#wikiText').innerText(), /Заявка поступает/);
+  await action('close-dialog');
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('beforeprint'));
+  });
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
+  assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1);
+  // The browser UI must remain operable on a compact viewport.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await action('toggle-nav');
+  await page.locator('[data-process="shipping"]').click();
+  assert.equal(await page.locator('h1').innerText(), 'Отгрузка заказа');
+  assert.deepEqual(errors, []);
+  console.log(
+    'Wiki through the local AI fixture, saved Wiki, XLSX, JSON round-trip, PDF and mobile navigation passed',
+  );
+  await checkBpmn(page, origin);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  if (child.exitCode === null) {
+    const stopped = once(child, 'exit');
+    child.kill();
+    await stopped;
+  }
+  await new Promise((r) => ai.close(r));
+  await rm(dir, { recursive: true, force: true });
+}
