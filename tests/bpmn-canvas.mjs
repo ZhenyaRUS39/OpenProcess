@@ -110,8 +110,40 @@ try {
   await page.evaluate(()=>diagram.preparePrint());
   assert.equal(await page.locator('.op-print [data-bpmn-type]').count(),12);
   assert.equal(await page.locator('.op-print [data-id=start] [data-disclosure=inputs]').getAttribute('aria-expanded'),'false');
+  const condition='approved && total < 200 && total > 0';
+  await page.evaluate(condition=>{
+    const source=sample.nodes.find(n=>n.id==='task');
+    sample.nodes=Array.from({length:8},(_,i)=>({...source,id:'n'+i,x:i%2*560,y:Math.floor(i/2)*270}));
+    sample.edges=[
+      {name:'Разрешено',data:[]},
+      {name:'Отправить документы',condition,data:['a','b']},
+      {data:['a']},
+      {condition,data:[]},
+    ].map((fields,i)=>({id:'transition'+i,from:'n'+i*2,to:'n'+(i*2+1),style:'orthogonal',...fields}));
+    refresh({mode:'select',selection:null,trace:null});
+  },condition);
+  const label=(i,root='.op-diagram')=>page.locator(root+' .op-edge-label[data-id="transition'+i+'"]');
+  assert.deepEqual(await label(0).locator('text').allTextContents(),['Разрешено']);
+  assert.deepEqual(await label(1).locator('text').allTextContents(),['Отправить документы','Заявка +1']);
+  assert.deepEqual(await label(2).locator('text').allTextContents(),['Заявка']);
+  assert.equal(await label(3).count(),0);
+  const title=await label(1).locator('title').textContent();
+  for (const part of ['Отправить документы','Заявка','Результат',condition]) assert.ok(title.includes(part));
+  assert.equal(await page.locator('.op-diagram .op-edge[data-id=transition1] title').textContent(),title);
+  assert.ok((await page.locator('.op-diagram .op-edge[data-id=transition3] title').textContent()).includes(condition));
+  await page.evaluate(()=>diagram.preparePrint());
+  assert.deepEqual(await label(0,'.op-print').locator('text').allTextContents(),['Разрешено']);
+  assert.deepEqual(await label(1,'.op-print').locator('text').allTextContents(),['Отправить документы','Заявка +1']);
+  await page.evaluate(()=>{
+    sample.nodes[1].x=sample.nodes[0].x+180;
+    sample.edges[0].name='Подтвердить согласование';
+    refresh();
+  });
+  assert.equal(await label(0).locator('line').count(),1);
+  assert.equal(await label(0).locator('text').first().textContent(),'Подтвердить согласование');
   assert.deepEqual(errors,[]);
   console.log('12 BPMN symbols, legacy card disclosures, keyboard focus, preserved ports, panel avoidance, placement, connect and printable SVG passed.');
+  console.log('BPMN sequence-flow captions, data-only arrows, literal conditions and printable captions passed.');
 } finally {
   await browser.close();
 }

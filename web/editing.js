@@ -33,6 +33,10 @@ export function removeEntity(project, proc, kind, id) {
     if (project.processes.length === 1) throw new Error('В проекте нужен хотя бы один процесс.');
     project.processes = project.processes.filter((p) => p.id !== id);
     project.links = project.links.filter((l) => l.fromProcess !== id && l.toProcess !== id);
+    for (const p of project.processes)
+      for (const n of p.nodes) {
+        if (n.childProcessId === id) delete n.childProcessId;
+      }
   } else if (kind === 'dataset') {
     project.datasets = project.datasets.filter((d) => d.id !== id);
     for (const p of project.processes) {

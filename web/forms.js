@@ -220,9 +220,10 @@ export function makeForms(ctx) {
       .join('');
     modal(
       old ? 'Свойства стрелки' : 'Новая стрелка',
-      `<div class="form-grid">${ends}</div><b class="field-title">Передаваемые данные</b>${dataChecks(p.datasets, e.data)}
+      `${field('Подпись стрелки', textInput('name', e.name || '', false))}<div class="form-grid">${ends}</div><b class="field-title">Передаваемые данные</b>${dataChecks(p.datasets, e.data)}
       <p class="field-note">Выбранные данные появятся на выходе источника и на входе получателя.</p>
-      <div class="form-grid">${field('Маршрут', select('style', styleList, e.style))}${field('Толщина линии', `<input type="number" name="width" min="1" max="10" step="1" required value="${esc(e.width)}">`)}</div>${colorField(e.color)}`,
+      <div class="form-grid">${field('Маршрут', select('style', styleList, e.style))}${field('Толщина линии', `<input type="number" name="width" min="1" max="10" step="1" required value="${esc(e.width)}">`)}</div>${colorField(e.color)}
+      <details ${e.condition ? 'open' : ''}><summary>Условие перехода</summary>${field('Выражение', textArea('condition', e.condition || ''))}</details>`,
       (f) => {
         const fields = {
           from: value(f, 'from') || null,
@@ -245,6 +246,11 @@ export function makeForms(ctx) {
           }
         }
         ctx.change(() => {
+          for (const key of ['name', 'condition']) {
+            const text = value(f, key).trim();
+            if (text) fields[key] = text;
+            else delete e[key];
+          }
           Object.assign(e, fields);
           if (!old) proc.edges.push(e);
           attachPayload(proc, e);

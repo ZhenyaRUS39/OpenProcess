@@ -1,3 +1,4 @@
+mod bpmn_import;
 mod export;
 mod http;
 mod model;
@@ -79,7 +80,8 @@ impl App {
         }
         let expected = match path {
             "/api/project" => "PUT",
-            "/api/validate" | "/api/trace" | "/api/layout" | "/api/excel" | "/api/wiki" => "POST",
+            "/api/validate" | "/api/trace" | "/api/layout" | "/api/excel" | "/api/wiki"
+            | "/api/import-bpmn" => "POST",
             _ => return Err(Reply::error(404, "Адрес не найден.")),
         };
         if request.method != expected {
@@ -87,6 +89,15 @@ impl App {
         }
         let mut data: Value = serde_json::from_slice(&request.body)
             .map_err(|_| Reply::error(400, "Некорректный JSON."))?;
+        if path == "/api/import-bpmn" {
+            let result = bpmn_import::import(
+                field(&data, "xml")?,
+                field(&data, "prefix")?,
+                field(&data, "fileName")?,
+            )
+            .map_err(invalid)?;
+            return Ok(Reply::json(200, &result));
+        }
         model::validate(&data["project"]).map_err(invalid)?;
         match path {
             "/api/project" => {

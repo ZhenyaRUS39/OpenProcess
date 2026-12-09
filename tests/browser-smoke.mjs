@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkBpmn } from './bpmn-browser.mjs';
+import { checkBpmnImport } from './bpmn-import-browser.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -209,6 +210,7 @@ try {
     'Wiki through the local AI fixture, saved Wiki, XLSX, JSON round-trip, PDF and mobile navigation passed',
   );
   await checkBpmn(page, origin);
+  await checkBpmnImport(page, origin);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

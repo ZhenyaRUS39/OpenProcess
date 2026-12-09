@@ -889,6 +889,33 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
   user-select: text;
 }
+.import-warnings summary {
+  font-weight: 600;
+}
+.import-processes {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 8px;
+}
+.import-processes li {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.import-processes li span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.import-warnings {
+  margin-top: 12px;
+}
+.import-warnings li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
 .wiki-output h2,
 .wiki-output h3,
 .wiki-output h4 {
@@ -1009,6 +1036,9 @@ input[type='checkbox'] {
   }
 }
 @media (max-width: 565px) {
+  .top-actions [data-action='import-bpmn'] span {
+    display: none;
+  }
   .brand strong {
     font-size: 18px;
   }

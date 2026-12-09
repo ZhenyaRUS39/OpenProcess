@@ -3,6 +3,7 @@ import { demo } from './seed.js';
 import { icon, esc, safeColor, chip, button, tool, options, api, download } from './ui.js';
 import { makeForms, kinds } from './forms.js';
 import { notationById, paletteMarkup } from './bpmn.js';
+import { setupBpmnImport } from './import-bpmn.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -212,7 +213,9 @@ function renderHeader() {
   $('projectName').innerHTML =
     icon('folder', 17) + '<span>' + esc(state.project.name) + '</span>' + icon('down', 13);
   $('topActions').innerHTML =
-    button('wiki', 'Wiki', 'wiki') + button('export', 'Экспорт', 'export', 'primary');
+    button('import-bpmn', 'Импорт BPMN', 'upload') +
+    button('wiki', 'Wiki', 'wiki') +
+    button('export', 'Экспорт', 'export', 'primary');
   $('processHeader').innerHTML =
     `<div class="process-title-line"><div class="inline-header">${tool('toggle-nav', 'Обозреватель', 'panel', 'mobile-nav')}<h1>${esc(p.name)}</h1></div>
   <div class="title-buttons">${button('layout', 'Автовыравнивание', 'layout', 'small')}${tool('process-menu', 'Настройки процесса', 'dots')}</div></div>
@@ -314,6 +317,17 @@ function renderPanel() {
       prop('Выходные данные', '<div class="chip-list">' + chips(item.outputs) + '</div>') +
       prop('Преобразование', '<p>' + esc(item.transformation || 'Описание пока не заполнено.') + '</p>');
     const section = proc().sections.find((x) => x.id === item.section);
+    const child = state.project.processes.find((p) => p.id === item.childProcessId);
+    if (child)
+      details += prop(
+        'Подпроцесс',
+        '<button class="btn small" data-process="' +
+          esc(child.id) +
+          '">' +
+          icon('flow', 14) +
+          esc(child.name) +
+          '</button>',
+      );
     if (section) details += prop('Раздел', esc(section.name));
     const links = state.project.links.filter((l) => l.fromNode === item.id || l.toNode === item.id);
     if (links.length)
@@ -332,6 +346,9 @@ function renderPanel() {
     details =
       prop('Источник', esc(getNode(item.from)?.name || 'Свободный конец')) +
       prop('Получатель', esc(getNode(item.to)?.name || 'Свободный конец')) +
+      (item.condition
+        ? prop('Условие перехода', '<p><code>' + esc(item.condition) + '</code></p>')
+        : '') +
       prop('Данные', '<div class="chip-list">' + chips(item.data) + '</div>') +
       prop(
         'Крепление',
@@ -739,6 +756,7 @@ const actions = {
   },
   print: () => diagram.print(),
   import: () => $('file').click(),
+  'import-bpmn': () => $('bpmnFile').click(),
   wiki,
   'wiki-download': () => {
     if (state.project.wiki?.text)
@@ -797,6 +815,18 @@ document.addEventListener('change', (e) => {
     renderPanel();
     renderDiagram();
   }
+});
+setupBpmnImport($('bpmnFile'), {
+  modal: forms.modal,
+  project: () => state.project,
+  stamp: () => state.version,
+  apply: (merged, id) => {
+    change(() => {
+      state.project = merged;
+    });
+    switchProcess(id);
+    toast('Процессы добавлены');
+  },
 });
 $('file').onchange = async (e) => {
   const file = e.target.files[0];

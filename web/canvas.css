@@ -92,6 +92,7 @@
   font-weight: 500;
   fill: #4d5969;
 }
+.op-flow-name { font-weight: 600; fill: #303b4a; }
 .op-section-title {
   font-size: 12px;
   fill: #62647f;

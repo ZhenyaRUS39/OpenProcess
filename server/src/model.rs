@@ -15,6 +15,15 @@ fn field<'a>(v: &'a Value, key: &str) -> Checked<&'a str> {
         .ok_or_else(|| format!("Требуется текстовое поле «{key}»."))
 }
 
+fn optional_text(v: &Value, keys: &[&str]) -> Checked<()> {
+    for &key in keys {
+        if v.get(key).is_some() {
+            field(v, key)?;
+        }
+    }
+    Ok(())
+}
+
 fn string<'a>(v: &'a Value, key: &str) -> Checked<&'a str> {
     let value = field(v, key)?;
     if value.trim().is_empty() {
@@ -148,12 +157,14 @@ pub fn validate(project: &Value) -> Checked<()> {
     }
     let mut registry = HashSet::new();
     for item in array(project, "datasets")? {
+        optional_text(item, &["sourceId"])?;
         unique_id(item, &mut registry)?;
         string(item, "name")?;
         hex_color(item)?;
     }
     let mut entity_ids = HashSet::new();
     let mut process_ids = HashSet::new();
+    let mut child_processes = Vec::new();
     let mut owners = HashMap::new();
     let processes = array(project, "processes")?;
     if processes.is_empty() {
@@ -161,15 +172,18 @@ pub fn validate(project: &Value) -> Checked<()> {
     }
     for process in processes {
         let pid = unique_id(process, &mut process_ids)?;
+        optional_text(process, &["sourceId", "description", "participantName"])?;
         string(process, "name")?;
         let mut sections = HashSet::new();
         for section in array(process, "sections")? {
+            optional_text(section, &["sourceId"])?;
             unique_id(section, &mut sections)?;
             string(section, "name")?;
             hex_color(section)?;
         }
         let mut notes = HashSet::new();
         for note in array(process, "notes")? {
+            optional_text(note, &["sourceId"])?;
             unique_id(note, &mut notes)?;
             field(note, "text")?;
             coord(note)?;
@@ -177,6 +191,10 @@ pub fn validate(project: &Value) -> Checked<()> {
         let mut local = HashMap::new();
         for node in array(process, "nodes")? {
             let id = unique_id(node, &mut entity_ids)?;
+            optional_text(node, &["sourceId", "bpmnElement"])?;
+            if node.get("childProcessId").is_some() {
+                child_processes.push((id, string(node, "childProcessId")?));
+            }
             local.insert(id, node);
             owners.insert((pid, id), node);
             string(node, "name")?;
@@ -217,6 +235,7 @@ pub fn validate(project: &Value) -> Checked<()> {
         }
         for edge in array(process, "edges")? {
             let id = unique_id(edge, &mut entity_ids)?;
+            optional_text(edge, &["sourceId", "name", "condition", "description"])?;
             let data = data_ids(edge, "data", &registry)?;
             hex_color(edge)?;
             choice(edge, "style", &["orthogonal", "straight", "curve"])?;
@@ -245,6 +264,13 @@ pub fn validate(project: &Value) -> Checked<()> {
                     endpoint_data(block, side, &data)?;
                 }
             }
+        }
+    }
+    for (node, child) in child_processes {
+        if !process_ids.contains(child) {
+            return Err(format!(
+                "У блока «{node}» неизвестный вложенный процесс «{child}»."
+            ));
         }
     }
     for link in array(project, "links")? {

@@ -17,11 +17,11 @@ fn block_sheet_keeps_all_data_and_appends_notation_and_both_display_flags() {
     let sheets = super::workbook_sheets(&doc);
     let rows = &sheets.iter().find(|s| s.name == "Блоки").unwrap().rows;
     assert_eq!(
-        &rows[0][12..],
+        &rows[0][12..15],
         ["Нотация", "Входы свёрнуты", "Выходы свёрнуты"]
     );
-    assert_eq!(&rows[1][13..], ["Да", "Нет"]);
-    assert_eq!(&rows[2][13..], ["Нет", "Нет"]);
+    assert_eq!(&rows[1][13..15], ["Да", "Нет"]);
+    assert_eq!(&rows[2][13..15], ["Нет", "Нет"]);
     assert_eq!(rows[1][12], "Исключающий шлюз");
     assert_eq!(rows[2][12], "Карточка данных");
     assert_eq!(&rows[1][5..7], ["Первое\nВторое", "Первое\nВторое"]);

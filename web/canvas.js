@@ -626,12 +626,19 @@ export class Diagram {
       isTrace = this.options.trace?.edges?.has(edge.id);
     const selected = this.isSelected('edge', edge.id),
       ink = selected ? '#4c5ed5' : isTrace ? '#545fc3' : c;
-    const width = clamp(Number(edge.width) || 2, 1, 12),
-      name = ids.map((id) => this.data.get(id).name).join(', ');
-    const line = this.group(layer, 'edge', edge.id, 'Связь' + (name ? ' · ' + name : ''));
+    const width = clamp(Number(edge.width) || 2, 1, 12);
+    const name = typeof edge.name === 'string' ? edge.name.trim() : '';
+    const condition = typeof edge.condition === 'string' ? edge.condition.trim() : '';
+    const payload = ids.map((id) => this.data.get(id).name).join(', ');
+    const tooltip = [
+      name,
+      payload && (name || condition ? 'Данные · ' + payload : payload),
+      condition && 'Условие · ' + condition,
+    ].filter(Boolean).join('\n') || 'Связь';
+    const line = this.group(layer, 'edge', edge.id, tooltip === 'Связь' ? tooltip : 'Связь · ' + tooltip);
     const muted = (this.options.trace && !isTrace) || r.muted;
     if (muted && !selected) line.setAttribute('opacity', '.25');
-    el('title', {}, line, name || 'Связь');
+    el('title', {}, line, tooltip);
     const d = r.path || orthogonalPath(r.points, previous);
     r.path = d;
     const marker = 'op-arrow-' + ink.slice(1);
@@ -684,14 +691,18 @@ export class Diagram {
       },
       line,
     );
-    if (!name) return;
-    const abbreviated = shorten(
+    if (!name && !ids.length) return;
+    const nameLines = name ? wrap(name, 174, 12, 3, true) : [];
+    const abbreviated = ids.length ? shorten(
       this.data.get(ids[0]).name + (ids.length > 1 ? ' +' + (ids.length - 1) : ''),
       162,
       12,
+    ) : '';
+    const w = Math.max(
+      abbreviated ? widthOf(abbreviated, 12) + 22 : 0,
+      ...nameLines.map(text => widthOf(text, 12, true) + 16),
     );
-    const w = widthOf(abbreviated, 12) + 22,
-      h = 21;
+    const h = 21 + 15 * (nameLines.length + (abbreviated ? 1 : 0) - 1);
     const candidates = [];
     for (let i = 1; i < r.points.length; i++) {
       const a = r.points[i - 1],
@@ -710,14 +721,30 @@ export class Diagram {
     const overlap = (b, o) =>
       Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) *
       Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y));
-    const occupied = [...this.boxes.values(), ...this.noteBoxes.values(), ...usedLabels].map((b) =>
+    const nodeBounds = [...this.boxes.values()].flatMap(b => name && b.panel ? [b.body, b.panel] : [b]);
+    const occupied = [...nodeBounds, ...this.noteBoxes.values(), ...usedLabels].map((b) =>
       inflate(b, 3),
     );
     for (const b of candidates) b.score = b.weight - occupied.reduce((n, o) => n + overlap(b, o), 0);
-    const spot = candidates.sort((a, b) => b.score - a.score)[0];
+    let spot = candidates.sort((a, b) => b.score - a.score)[0];
     if (!spot) return;
-    // A tight gap still needs a selectable line. Its full caption remains available on hover.
-    if (occupied.some((o) => overlap(spot, o) > spot.w * spot.h * 0.19)) return;
+    const onLine = {x:spot.x+w/2, y:spot.y+h/2};
+    if (name && occupied.some(o => overlap(spot, o) > 0)) {
+      // Preserve imported decision labels even when nearby symbols leave no room on the line.
+      const offsets = [];
+      for (const [axis, size] of [['x', 'w'], ['y', 'h']]) {
+        for (const dir of [-1, 1]) {
+          const shifted = {...spot};
+          const ordered = [...occupied].sort((a,b) => dir > 0 ? a[axis]-b[axis] : b[axis]+b[size]-a[axis]-a[size]);
+          for (const box of ordered) {
+            if (overlap(shifted, box) > 0) shifted[axis] = dir > 0 ? box[axis]+box[size]+2 : box[axis]-shifted[size]-2;
+          }
+          offsets.push(shifted);
+        }
+      }
+      const original = spot;
+      spot = offsets.sort((a,b) => dist(a, original)-dist(b, original))[0];
+    } else if (!name && occupied.some(o => overlap(spot, o) > spot.w*spot.h*.19)) return;
     usedLabels.push(spot);
     r.labelPoint = { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
     const group = el(
@@ -730,7 +757,10 @@ export class Diagram {
       },
       labels,
     );
-    el('title', {}, group, name);
+    el('title', {}, group, tooltip);
+    if (dist(onLine, r.labelPoint) > 1) {
+      el('line',{x1:onLine.x,y1:onLine.y,x2:r.labelPoint.x,y2:r.labelPoint.y,stroke:'#8b97a8','stroke-width':1,'stroke-dasharray':'3 3'},group);
+    }
     el(
       'rect',
       {
@@ -745,12 +775,14 @@ export class Diagram {
       },
       group,
     );
-    el(
-      'circle',
-      { cx: spot.x + 8, cy: spot.y + h / 2, r: 2.8, fill: color(this.data.get(ids[0]).color, c) },
-      group,
-    );
-    el('text', { x: spot.x + 15, y: spot.y + 14.7, class: 'op-edge-caption' }, group, abbreviated);
+    nameLines.forEach((text, i) => {
+      el('text', {x:spot.x+8, y:spot.y+14.7+i*15, class:'op-edge-caption op-flow-name'}, group, text);
+    });
+    if (abbreviated) {
+      const y = spot.y + 14.7 + nameLines.length*15;
+      el('circle', {cx:spot.x+8, cy:y-4.2, r:2.8, fill:color(this.data.get(ids[0]).color,c)}, group);
+      el('text', {x:spot.x+15, y, class:'op-edge-caption'}, group, abbreviated);
+    }
   }
   drawMap() {
     if (this.boxes.size + this.noteBoxes.size === 0) {

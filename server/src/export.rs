@@ -130,6 +130,7 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
             "Нотация",
             "Входы свёрнуты",
             "Выходы свёрнуты",
+            "ID вложенного процесса",
         ],
     );
     let mut data = Sheet::new("Данные", &["ID данных", "Данные", "Цвет"]);
@@ -148,6 +149,8 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
             "Толщина",
             "Начальная точка",
             "Конечная точка",
+            "Название стрелки",
+            "Условие перехода",
         ],
     );
     let mut rules = Sheet::new(
@@ -281,6 +284,7 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
                     .into(),
                 collapsed("collapsedInputs").into(),
                 collapsed("collapsedOutputs").into(),
+                s(n, "childProcessId").into(),
             ]);
         }
         for e in items(process, "edges") {
@@ -314,6 +318,8 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
                 e["width"].to_string(),
                 coord("from", "fromPort", "fromPoint"),
                 coord("to", "toPort", "toPoint"),
+                s(e, "name").into(),
+                s(e, "condition").into(),
             ]);
         }
         for n in items(process, "notes") {

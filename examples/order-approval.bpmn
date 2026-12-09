@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_OrderApproval" targetNamespace="https://example.org/openprocess/orders">
+  <bpmn:process id="Process_OrderApproval" name="Согласование заказа" isExecutable="false"
+                camunda:versionTag="1.0">
+    <bpmn:dataObject id="OrderDocument"/>
+    <bpmn:dataObjectReference id="OrderForm" name="Карточка заказа" dataObjectRef="OrderDocument"/>
+    <bpmn:startEvent id="OrderReceived" name="Заказ поступил">
+      <bpmn:outgoing>ToReview</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="ReviewOrder" name="Проверить заказ" camunda:candidateGroups="order-review">
+      <bpmn:incoming>ToReview</bpmn:incoming>
+      <bpmn:outgoing>ToDecision</bpmn:outgoing>
+      <bpmn:ioSpecification>
+        <bpmn:dataInput id="ReviewForm" name="Карточка заказа"/>
+        <bpmn:inputSet id="ReviewInputs"><bpmn:dataInputRefs>ReviewForm</bpmn:dataInputRefs></bpmn:inputSet>
+        <bpmn:outputSet id="ReviewOutputs"/>
+      </bpmn:ioSpecification>
+      <bpmn:dataInputAssociation id="UseOrderForm">
+        <bpmn:sourceRef>OrderForm</bpmn:sourceRef>
+        <bpmn:targetRef>ReviewForm</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Decision" name="Заказ согласован?" gatewayDirection="Diverging">
+      <bpmn:incoming>ToDecision</bpmn:incoming>
+      <bpmn:outgoing>Approve</bpmn:outgoing>
+      <bpmn:outgoing>Decline</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="OrderAccepted" name="Заказ согласован">
+      <bpmn:incoming>Approve</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="OrderDeclined" name="Заказ отклонён">
+      <bpmn:incoming>Decline</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="ToReview" sourceRef="OrderReceived" targetRef="ReviewOrder"/>
+    <bpmn:sequenceFlow id="ToDecision" sourceRef="ReviewOrder" targetRef="Decision"/>
+    <bpmn:sequenceFlow id="Approve" name="Согласован" sourceRef="Decision" targetRef="OrderAccepted">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[${decision == 'approved'}]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Decline" name="Отклонён" sourceRef="Decision" targetRef="OrderDeclined">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[${decision == 'declined'}]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_OrderApproval">
+    <bpmndi:BPMNPlane id="Plane_OrderApproval" bpmnElement="Process_OrderApproval">
+      <bpmndi:BPMNShape id="Shape_Received" bpmnElement="OrderReceived">
+        <dc:Bounds x="80" y="202" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Review" bpmnElement="ReviewOrder">
+        <dc:Bounds x="300" y="180" width="140" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Decision" bpmnElement="Decision" isMarkerVisible="true">
+        <dc:Bounds x="590" y="195" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Accepted" bpmnElement="OrderAccepted">
+        <dc:Bounds x="860" y="90" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Declined" bpmnElement="OrderDeclined">
+        <dc:Bounds x="860" y="350" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Form" bpmnElement="OrderForm">
+        <dc:Bounds x="354" y="45" width="36" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_ToReview" bpmnElement="ToReview">
+        <di:waypoint x="116" y="220"/><di:waypoint x="300" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ToDecision" bpmnElement="ToDecision">
+        <di:waypoint x="440" y="220"/><di:waypoint x="590" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Approve" bpmnElement="Approve">
+        <di:waypoint x="615" y="195"/><di:waypoint x="615" y="108"/><di:waypoint x="860" y="108"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Decline" bpmnElement="Decline">
+        <di:waypoint x="615" y="245"/><di:waypoint x="615" y="368"/><di:waypoint x="860" y="368"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_UseForm" bpmnElement="UseOrderForm">
+        <di:waypoint x="372" y="95"/><di:waypoint x="372" y="180"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

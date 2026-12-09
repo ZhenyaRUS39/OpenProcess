@@ -77,6 +77,44 @@ function api(base, route, body, method = 'POST', headers = {}) {
   });
 }
 
+test('BPMN import previews named flows, decision conditions, DI and task inputs', async (t) => {
+  const app = await launch(await tempData(t));
+  try {
+    const fileName = 'order-approval.bpmn';
+    const xml = await fs.readFile(path.resolve(__dirname, '..', 'examples', fileName), 'utf8');
+    const imported = await api(app.base, 'import-bpmn', { xml, fileName, prefix: 'test-order' });
+    assert.equal(imported.status, 200);
+    const { project, warnings } = await imported.json();
+    assert.ok(Array.isArray(warnings));
+    for (const warning of warnings) t.diagnostic(warning);
+    assert.equal((await api(app.base, 'validate', { project })).status, 200);
+    const flow = project.processes.find(p => p.sourceId === 'Process_OrderApproval');
+    assert.equal(flow.name, 'Согласование заказа');
+    assert.equal(flow.nodes.length, 5);
+    assert.equal(flow.edges.length, 4);
+    const node = id => flow.nodes.find(n => n.sourceId === id);
+    const review = node('ReviewOrder');
+    assert.deepEqual([review.name, review.bpmnType, review.x, review.y], ['Проверить заказ', 'task', 259, 188]);
+    assert.equal(node('OrderReceived').bpmnType, 'start');
+    assert.equal(node('Decision').bpmnType, 'exclusive');
+    assert.equal(node('OrderAccepted').bpmnType, 'end');
+    assert.equal(node('OrderDeclined').y - node('OrderAccepted').y, 260);
+    const form = project.datasets.find(d => d.name === 'Карточка заказа');
+    assert.ok(form && review.inputs.includes(form.id));
+    for (const [sourceId, target, name, condition] of [
+      ['Approve', 'OrderAccepted', 'Согласован', "${decision == 'approved'}"],
+      ['Decline', 'OrderDeclined', 'Отклонён', "${decision == 'declined'}"],
+    ]) {
+      const edge = flow.edges.find(e => e.sourceId === sourceId);
+      assert.deepEqual([edge.from, edge.to, edge.name, edge.condition], [node('Decision').id, node(target).id, name, condition]);
+    }
+    const bad = await api(app.base, 'import-bpmn', { xml: '<broken', prefix: 'bad', fileName });
+    assert.ok(bad.status === 400 || bad.status === 422);
+    assert.ok((await bad.json()).error);
+    assert.deepEqual(await (await fetch(app.base + '/api/project')).json(), { revision: 0, project: null });
+  } finally { await app.stop(); }
+});
+
 test('embedded application, validation, Excel, guarded writes, concurrent revisions and recovery', async (t) => {
   const folder = await tempData(t);
   let app = await launch(folder);
