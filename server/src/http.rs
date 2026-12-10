@@ -11,12 +11,16 @@ pub struct Request {
     pub method: String,
     pub path: String,
     pub body: Vec<u8>,
+    pub authorization: Option<String>,
+    pub protocol: Option<String>,
+    pub local: bool,
 }
 
 pub struct Reply {
     status: u16,
     content_type: &'static str,
     bytes: Vec<u8>,
+    extra: Option<(&'static str, &'static str)>,
 }
 
 impl Reply {
@@ -25,6 +29,7 @@ impl Reply {
             status,
             content_type,
             bytes,
+            extra: None,
         }
     }
 
@@ -40,9 +45,16 @@ impl Reply {
         Self::json(status, &json!({"error":message}))
     }
 
+    pub fn header(mut self, name: &'static str, value: &'static str) -> Self {
+        self.extra = Some((name, value));
+        self
+    }
+
     pub fn send(self, socket: &mut TcpStream) -> io::Result<()> {
         let reason = match self.status {
             200 => "OK",
+            202 => "Accepted",
+            401 => "Unauthorized",
             400 => "Bad Request",
             403 => "Forbidden",
             404 => "Not Found",
@@ -59,8 +71,12 @@ impl Reply {
             503 => "Service Unavailable",
             _ => "Internal Server Error",
         };
-        write!(socket, "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'\r\n\r\n",
-            self.status, reason, self.content_type, self.bytes.len())?;
+        write!(socket, "HTTP/1.1 {} {}\r\n", self.status, reason)?;
+        if let Some((name, value)) = self.extra {
+            write!(socket, "{name}: {value}\r\n")?;
+        }
+        write!(socket, "Content-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'\r\n\r\n",
+            self.content_type, self.bytes.len())?;
         socket.write_all(&self.bytes)
     }
 }
@@ -154,22 +170,28 @@ pub fn receive(socket: &mut TcpStream, hostnames: &[String], port: u16) -> Resul
     if size.unwrap_or(0) > BODY_LIMIT {
         return Err(Reply::error(413, "Размер запроса превышает 4 МиБ."));
     }
-    if method == "GET" {
-        return Ok(Request {
-            method,
-            path,
-            body: Vec::new(),
-        });
-    }
-    if method != "PUT" && method != "POST" {
-        return Err(Reply::error(405, "Метод не поддерживается."));
-    }
-    if header(headers, "Origin")?
-        .is_some_and(|origin| !origin.eq_ignore_ascii_case(&format!("http://{host}")))
-        || header(headers, "Sec-Fetch-Site")?
-            .is_some_and(|site| site.eq_ignore_ascii_case("cross-site"))
+    if (method != "GET" || path == "/mcp")
+        && (header(headers, "Origin")?
+            .is_some_and(|origin| !origin.eq_ignore_ascii_case(&format!("http://{host}")))
+            || header(headers, "Sec-Fetch-Site")?
+                .is_some_and(|site| site.eq_ignore_ascii_case("cross-site")))
     {
         return Err(Reply::error(403, "Запрос с другого сайта отклонён."));
+    }
+    let peer = socket.peer_addr().map_err(|_| bad())?.ip();
+    let mut request = Request {
+        method,
+        path,
+        body: Vec::new(),
+        local: peer.is_loopback() || peer == addr.ip(),
+        authorization: header(headers, "Authorization")?.map(str::to_owned),
+        protocol: header(headers, "MCP-Protocol-Version")?.map(str::to_owned),
+    };
+    if request.method == "GET" {
+        return Ok(request);
+    }
+    if request.method != "PUT" && request.method != "POST" {
+        return Err(Reply::error(405, "Метод не поддерживается."));
     }
     if !header(headers, "Content-Type")?
         .unwrap_or("")
@@ -190,5 +212,6 @@ pub fn receive(socket: &mut TcpStream, hostnames: &[String], port: u16) -> Resul
         let read = read_until(socket, &mut chunk[..want], deadline)?;
         body.extend_from_slice(&chunk[..read]);
     }
-    Ok(Request { method, path, body })
+    request.body = body;
+    Ok(request)
 }

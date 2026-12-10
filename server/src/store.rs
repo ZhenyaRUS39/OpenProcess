@@ -11,6 +11,28 @@ pub struct Store {
     _lock: File,
 }
 
+pub enum SaveError {
+    Conflict(u64),
+    Storage(&'static str),
+}
+
+impl SaveError {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Conflict(revision) => format!("Проект уже изменён. Прочитайте актуальную версию {revision} и повторите сохранение."),
+            Self::Storage(message) => message.to_string(),
+        }
+    }
+    pub fn reply(self) -> Reply {
+        match self {
+            Self::Conflict(revision) => {
+                Reply::json(409, &json!({"error":self.message(),"revision":revision}))
+            }
+            Self::Storage(message) => Reply::error(500, message),
+        }
+    }
+}
+
 impl Store {
     pub fn open(dir: PathBuf) -> io::Result<Self> {
         fs::create_dir_all(&dir)?;
@@ -47,17 +69,18 @@ impl Store {
         Reply::json(200, &self.snapshot)
     }
 
-    pub fn save(&mut self, revision: u64, project: Value) -> Result<Reply, Reply> {
+    pub fn snapshot(&self) -> &Value {
+        &self.snapshot
+    }
+
+    pub fn save(&mut self, revision: u64, project: Value) -> Result<u64, SaveError> {
         let current = self.snapshot["revision"].as_u64().unwrap();
         if revision != current {
-            return Err(Reply::json(
-                409,
-                &json!({"error":"Проект уже изменён другим пользователем.","revision":current}),
-            ));
+            return Err(SaveError::Conflict(current));
         }
         let next = current
             .checked_add(1)
-            .ok_or_else(|| Reply::error(500, "Исчерпан номер версии."))?;
+            .ok_or(SaveError::Storage("Исчерпан номер версии."))?;
         let snapshot = json!({"revision":next, "project":project});
         let commit = || -> io::Result<()> {
             if current > 0 {
@@ -67,10 +90,10 @@ impl Store {
         };
         commit().map_err(|e| {
             eprintln!("Ошибка записи: {e}");
-            Reply::error(500, "Не удалось записать проект на диск сервера.")
+            SaveError::Storage("Не удалось записать проект на диск сервера.")
         })?;
         self.snapshot = snapshot;
-        Ok(Reply::json(200, &json!({"revision":next})))
+        Ok(next)
     }
 }
 

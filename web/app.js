@@ -216,7 +216,7 @@ function renderSidebar() {
         return `<div class="data-row ${v}"><i class="swatch" style="--sw:${safeColor(d.color)}"></i><button class="data-name" data-data="${esc(d.id)}" title="Свойства данных">${esc(d.name)}</button><button class="iconbtn" data-visible="${esc(d.id)}" title="${visible[v][1]} · изменить видимость" aria-label="${esc(d.name)}. ${visible[v][1]}. Изменить видимость">${icon(visible[v][0], 14)}</button></div>`;
       })
       .join('')}</section>
-    </div><div class="sidebar-bottom"><button class="nav-row" data-action="examples">${icon('folder', 16)}Примеры проектов</button><button class="nav-row" data-action="help">${icon('help', 16)}Управление схемой</button></div>`;
+    </div><div class="sidebar-bottom"><button class="nav-row" data-action="examples">${icon('folder', 16)}Примеры проектов</button><button class="nav-row" data-action="network-settings">${icon('server', 16)}Сеть и агенты</button><button class="nav-row" data-action="help">${icon('help', 16)}Управление схемой</button></div>`;
 }
 function renderHeader() {
   const p = proc();
@@ -545,6 +545,39 @@ function closeMenu() {
     menuAnchor?.focus?.();
   }
 }
+function networkSettings(saved) {
+  const urls = saved.lanUrls.length ? saved.lanUrls : [location.origin];
+  const links = urls.map(url => '<p><a href="' + esc(url) + '" target="_blank" rel="noreferrer">' + esc(url) + '</a></p>').join('');
+  const credentials = saved.token
+    ? '<label class="field">Новый токен MCP<input readonly autocomplete="off" value="' + esc(saved.token) +
+      '"></label><p class="muted">Скопируйте токен в клиент агента. Он показывается один раз.</p>'
+    : '';
+  const submit = async form => {
+    const next = await api('network-settings', {
+      port: Number(form.elements.port.value),
+      mcpEnabled: form.elements.mcpEnabled.checked,
+      rotateToken: Boolean(form.elements.rotateToken?.checked),
+    }, 'PUT');
+    networkSettings(next);
+    toast('Настройки сети сохранены');
+    return false;
+  };
+  forms.modal('Сеть и агенты',
+    prop('Адреса редактора в локальной сети', links) +
+    '<fieldset class="ai-fields"' + (saved.canEdit ? '' : ' disabled') + '>' +
+    '<label class="field">Порт при запуске<input type="number" name="port" min="1" max="65535" step="1" required value="' + saved.port + '"></label>' +
+    '<p class="muted">Сейчас используется порт ' + saved.activePort + '. Новый порт применяется после перезапуска OpenProcess.exe.' +
+    (saved.portOverride ? ' Параметр --port в команде запуска имеет приоритет.' : '') + '</p>' +
+    '<label class="ai-lock"><input type="checkbox" name="mcpEnabled"' + (saved.mcpEnabled ? ' checked' : '') +
+    '> Включить MCP для агентов</label>' +
+    '<p class="muted">С токеном агент может читать проект, прослеживать данные и сохранять изменения схемы.</p>' +
+    (saved.mcpEnabled && saved.canEdit ? '<label class="ai-lock"><input type="checkbox" name="rotateToken"> Выпустить новый токен взамен текущего</label>' : '') +
+    '</fieldset>' + (saved.canEdit ? '' : '<p class="muted">Для изменения настроек откройте эту страницу на компьютере сервера.</p>') +
+    (saved.mcpEnabled ? '<label class="field">Адрес MCP · Streamable HTTP<input readonly value="' + esc(urls[0] + '/mcp') + '"></label>' +
+      '<p class="muted">Укажите в клиенте заголовок Authorization со значением Bearer и токеном через пробел.</p>' : '') +
+    credentials, saved.canEdit ? submit : null, { kicker: 'OpenProcess' });
+}
+
 async function wikiSettings() {
   const saved = await api('ai-settings');
   forms.modal(
@@ -872,6 +905,7 @@ const actions = {
   'import-bpmn': () => $('bpmnFile').click(),
   wiki,
   'wiki-settings': wikiSettings,
+  'network-settings': async () => networkSettings(await api('network-settings')),
   'wiki-download': () => {
     if (state.project.wiki?.text)
       download(

@@ -26,11 +26,11 @@ async function tempData(t) {
   t.after(() => fs.rm(folder, { recursive: true, force: true }));
   return folder;
 }
-async function launch(folder, settings = {}) {
+async function launch(folder, settings = {}, savedPort = null) {
   assert.ok(await fs.stat(exe).catch(() => null), 'OpenProcess executable must be built');
   const reserve = http.createServer();
-  const port = await bind(reserve);
-  await new Promise((resolve) => reserve.close(resolve));
+  const port = savedPort || await bind(reserve);
+  if (reserve.listening) await new Promise((resolve) => reserve.close(resolve));
   const base = 'http://127.0.0.1:' + port;
   const env = {
     ...process.env,
@@ -39,7 +39,8 @@ async function launch(folder, settings = {}) {
     OPENPROCESS_AI_KEY: '',
     ...settings,
   };
-  const child = spawn(exe, ['--port', String(port), '--data-dir', folder, '--no-browser'], {
+  const portArgs = savedPort ? [] : ['--port', String(port)];
+  const child = spawn(exe, [...portArgs, '--data-dir', folder, '--no-browser'], {
     env,
     windowsHide: true,
   });
@@ -76,6 +77,69 @@ function api(base, route, body, method = 'POST', headers = {}) {
     headers: { 'Content-Type': 'application/json', ...headers },
   });
 }
+
+test('MCP lifecycle, saved startup port, LAN access and token boundaries', async t => {
+  const folder = await tempData(t);
+  let app = await launch(folder);
+  const rpc = (method, params, token, id = 1, extra = {}, base = app.base) => fetch(base + '/mcp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}), ...extra },
+    body: JSON.stringify({ jsonrpc: '2.0', ...(id === null ? {} : { id }), method, params }),
+  });
+  try {
+    const current = Number(new URL(app.base).port);
+    const reserved = http.createServer();
+    const nextPort = await bind(reserved);
+    const init = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name:'agent',version:'1'} };
+    const settings = await fetch(app.base + '/api/network-settings');
+    assert.equal(settings.status, 200);
+    assert.equal((await settings.json()).mcpEnabled, false);
+    assert.equal((await rpc('initialize',init)).status,404);
+    assert.equal((await api(app.base,'network-settings',{port:65536,mcpEnabled:true},'PUT')).status,422);
+    const occupied = await api(app.base,'network-settings',{port:nextPort,mcpEnabled:true},'PUT');
+    await new Promise(resolve => reserved.close(resolve));
+    assert.equal(occupied.status,409);
+    const enabled = await api(app.base,'network-settings',{port:nextPort,mcpEnabled:true},'PUT');
+    assert.equal(enabled.status,200);
+    const { token } = await enabled.json();
+    assert.ok(token?.length >= 32);
+    assert.ok(!(await (await fetch(app.base+'/api/network-settings')).text()).includes(token));
+    assert.equal((await rpc('initialize',init)).status,401);
+    assert.equal((await rpc('initialize',init,token,1,{Origin:'https://elsewhere.example'})).status,403);
+    assert.equal((await (await rpc('initialize',init,token)).json()).result.protocolVersion,init.protocolVersion);
+    assert.equal((await rpc('notifications/initialized',{},token,null)).status,202);
+    assert.equal((await rpc('ping',{},token,1,{'MCP-Protocol-Version':'invalid'})).status,400);
+    const ls = await (await rpc('tools/list',{},token)).json();
+    assert.ok(ls.result.tools.some(tool=>tool.name==='trace_data'));
+    const sample = require('../examples/construction-finance.json');
+    assert.equal((await api(app.base,'project',{project:sample,revision:0},'PUT')).status,200);
+    const call = async (name,args) => (await (await rpc('tools/call',{name,arguments:args},token)).json()).result;
+    assert.equal(JSON.parse((await call('get_project',{})).content[0].text).revision,1);
+    assert.equal(JSON.parse((await call('get_process',{processId:'fin-outlook'})).content[0].text).id,'fin-outlook');
+    const trace = await call('trace_data',{processId:'fin-outlook',nodeId:'fin-decision',dataId:'fin-decision',direction:'upstream'});
+    assert.ok(JSON.parse(trace.content[0].text).nodes.includes('fin-bank-in'));
+    assert.ok(ls.result.tools.some(tool=>tool.name==='save_project' && tool.annotations.readOnlyHint === false));
+    const edited = structuredClone(sample);
+    edited.processes[0].nodes[0].name = 'Смета проверена агентом';
+    const saved = await call('save_project',{revision:1,project:edited});
+    assert.deepEqual(JSON.parse(saved.content[0].text),{revision:2});
+    assert.equal((await call('save_project',{revision:1,project:sample})).isError,true);
+    assert.equal((await call('save_project',{revision:2,project:{}})).isError,true);
+    assert.deepEqual(await (await fetch(app.base+'/api/project')).json(),{revision:2,project:edited});
+    const {lanUrls} = await (await fetch(app.base+'/api/status')).json();
+    if (lanUrls.length) assert.ok((await (await rpc('ping',{},token,1,{},lanUrls[0])).json()).result);
+    await app.stop();
+    app = await launch(folder,{},nextPort);
+    assert.equal((await (await fetch(app.base+'/api/network-settings')).json()).activePort,nextPort);
+    assert.equal((await rpc('ping',{},token)).status,200);
+    const rotated = await (await api(app.base,'network-settings',{port:nextPort,mcpEnabled:true,rotateToken:true},'PUT')).json();
+    assert.ok(rotated.token && rotated.token !== token);
+    assert.equal((await rpc('ping',{},token)).status,401);
+    assert.equal((await rpc('ping',{},rotated.token)).status,200);
+    assert.equal((await api(app.base,'network-settings',{port:nextPort,mcpEnabled:false},'PUT')).status,200);
+    assert.equal((await rpc('ping',{},token)).status,404);
+  } finally { await app.stop(); }
+});
 
 test('BPMN import previews named flows, decision conditions, DI and task inputs', async (t) => {
   const app = await launch(await tempData(t));

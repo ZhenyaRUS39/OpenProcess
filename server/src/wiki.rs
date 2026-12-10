@@ -60,7 +60,7 @@ impl Settings {
 
 // DPAPI binds the stored settings to the Windows account running OpenProcess.
 #[cfg(windows)]
-fn protected_bytes(bytes: &[u8], encrypt: bool) -> io::Result<Vec<u8>> {
+pub(crate) fn protected_bytes(bytes: &[u8], encrypt: bool) -> io::Result<Vec<u8>> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::{
         Foundation::LocalFree,
@@ -110,7 +110,7 @@ fn protected_bytes(bytes: &[u8], encrypt: bool) -> io::Result<Vec<u8>> {
 }
 
 #[cfg(unix)]
-fn protected_bytes(bytes: &[u8], _encrypt: bool) -> io::Result<Vec<u8>> {
+pub(crate) fn protected_bytes(bytes: &[u8], _encrypt: bool) -> io::Result<Vec<u8>> {
     // atomic_json creates the file with owner-only permissions on Unix.
     Ok(bytes.to_vec())
 }
