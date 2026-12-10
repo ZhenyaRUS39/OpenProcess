@@ -45,6 +45,7 @@ const paths = {
   arrow: '<path d="M3 12h17m-6-6 6 6-6 6"/>',
   spark: '<path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+  external: '<path d="M13 4h7v7m0-7L10 14m-1-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 };
 
 export function icon(name, size = 18) {
@@ -56,6 +57,9 @@ export const esc = (text) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 export const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#69768d');
+export const plural = (n, [one, few, many]) =>
+  n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? one :
+    n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 export function button(action, label, glyph, style = '') {
   return `<button type="button" data-action="${action}" class="btn ${style}" title="${esc(label)}">${icon(glyph)}<span>${esc(label)}</span></button>`;
 }

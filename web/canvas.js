@@ -520,6 +520,15 @@ export class Diagram {
       b.title.forEach((line,i)=>el('text',{x:15,y:54+i*22,class:'op-node-title'},g,line));
       el('line',{x1:1,y1:b.headerH,x2:W-1,y2:b.headerH,stroke:'#e6e8ec'},g);
     }
+    const number = this.options.trace?.numbers?.get(n.id);
+    if (number !== undefined) {
+      const badge = el('g', { class:'op-trace-number',
+        transform:'translate(' + (W - 18) + ' ' + (b.symbol ? b.panelY : 13) + ')' }, g);
+      const w = Math.max(23, 10 + String(number).length * 8);
+      el('rect', { x:-w/2,y:-10,width:w,height:21,rx:7 }, badge);
+      el('text', { y:4,'text-anchor':'middle' }, badge, String(number));
+      el('title', {}, badge, 'Шаг ' + number);
+    }
     for (const group of b.groups) {
       const label=group.field==='inputs'?'Вход':'Выход';
       const count=group.count===group.visible?String(group.count):group.visible+' / '+group.count;

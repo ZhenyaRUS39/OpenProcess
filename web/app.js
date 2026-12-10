@@ -1,6 +1,6 @@
 import { Diagram } from './canvas.js';
 import { demo } from './seed.js';
-import { icon, esc, safeColor, chip, button, tool, options, api, download } from './ui.js';
+import { icon, esc, safeColor, chip, button, tool, options, api, download, plural } from './ui.js';
 import { makeForms, kinds } from './forms.js';
 import { notationById, paletteMarkup } from './bpmn.js';
 import { setupBpmnImport } from './import-bpmn.js';
@@ -40,14 +40,17 @@ const selected = () =>
   state.selection && proc()?.[lists[state.selection.kind]]?.find((x) => x.id === state.selection.id);
 const ids = (values = []) => values.map(getData).filter(Boolean);
 const chips = (values) => ids(values).map(chip).join('') || '<span class="muted">—</span>';
-const plural = (n, [one, few, many]) =>
-  n +
-  ' ' +
-  (n % 10 === 1 && n % 100 !== 11
-    ? one
-    : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
-      ? few
-      : many);
+const traceDirections = [
+  { id: 'both', name: 'Весь маршрут' },
+  { id: 'upstream', name: 'До выбранных данных' },
+  { id: 'downstream', name: 'После выбранных данных' },
+];
+const reportWindows = new WeakMap();
+window.addEventListener('message', (event) => {
+  if (event.origin !== location.origin || event.data !== 'openprocess:request-trace') return;
+  const report = reportWindows.get(event.source);
+  if (report) event.source.postMessage({ type: 'openprocess:trace', report }, event.origin);
+});
 const counts = (p) => [
   plural(p.nodes.length, ['блок', 'блока', 'блоков']),
   plural(p.edges.length, ['стрелка', 'стрелки', 'стрелок']),
@@ -417,18 +420,12 @@ function tracePanel() {
   state.traceStart = start.n.id;
   const data = ids([...new Set([...start.n.outputs, ...start.n.inputs])]);
   if (!data.some((d) => d.id === state.traceData)) state.traceData = data[0]?.id;
-  const dir = [
-    { id: 'both', name: 'Весь маршрут' },
-    { id: 'upstream', name: 'До выбранных данных' },
-    { id: 'downstream', name: 'После выбранных данных' },
-  ];
-  const rows = state.trace?.steps
-    .map((s) => {
-      const process = p.processes.find((x) => x.id === s.processId),
-        n = getNode(s.nodeId, process);
-      return `<div class="step-row"><div><small class="muted">${esc(process.name)}</small><br><button data-trace-jump="${esc(process.id)}" data-node="${esc(n.id)}">${esc(n.name)} ${icon('right', 12)}</button><p>${esc(s.transformation)}</p><div>${s.inputs.length ? 'Вход ' + chips(s.inputs) : ''}</div><div>${s.outputs.length ? 'Выход ' + chips(s.outputs) : ''}</div></div></div>`;
-    })
-    .join('');
+  const rows = state.trace?.steps.map((s) =>
+    `<li class="step-row"><span class="step-index">${s.number}</span><div>
+      <small class="muted">${esc(s.processName)}</small>
+      <button data-trace-jump="${esc(s.processId)}" data-node="${esc(s.nodeId)}">${esc(s.name)} ${icon('right', 12)}</button>
+      <p>${esc(s.transformation)}</p><div>${chips(s.outputs.length ? s.outputs : s.inputs)}</div>
+    </div></li>`).join('');
   return (
     panelHead('Трассировка') +
     `<label class="field">Начальный блок<select id="traceStart">${p.processes
@@ -440,8 +437,9 @@ function tracePanel() {
           )}</optgroup>`,
       )
       .join('')}</select></label>
-    <label class="field">Данные<select id="traceData">${options(data, state.traceData)}</select></label><label class="field">Направление<select id="traceDirection">${options(dir, state.direction)}</select></label>${button('run-trace', 'Показать маршрут', 'route', 'primary')}
-    ${rows ? `<div class="trace-status field-title">${plural(state.trace.steps.length, ['этап', 'этапа', 'этапов'])}</div>${rows}` : ''}`
+    <label class="field">Данные<select id="traceData">${options(data, state.traceData)}</select></label><label class="field">Направление<select id="traceDirection">${options(traceDirections, state.direction)}</select></label>${button('run-trace', 'Показать маршрут', 'route', 'primary')}
+    ${rows ? `<div class="trace-result-head"><strong>${plural(state.trace.steps.length, ['шаг', 'шага', 'шагов'])}</strong>
+      ${button('trace-report', 'Открыть в отдельном окне', 'external', 'small')}</div><ol class="trace-list">${rows}</ol>` : ''}`
   );
 }
 function render() {
@@ -465,7 +463,10 @@ async function trace() {
     direction: state.direction,
   });
   if (token !== state.traceToken) return;
-  state.trace = { ...r, nodes: new Set(r.nodes), edges: new Set(r.edges), links: new Set(r.links) };
+  const blocks = new Map(state.project.processes.flatMap(p => p.nodes.map(n => [n.id, { name: n.name, processName: p.name }])));
+  const steps = r.steps.map((s, i) => ({ ...s, ...blocks.get(s.nodeId), number: i + 1 }));
+  state.trace = { ...r, steps, numbers: new Map(steps.map(s => [s.nodeId, s.number])),
+    nodes: new Set(r.nodes), edges: new Set(r.edges), links: new Set(r.links) };
   renderPanel();
   renderDiagram();
 }
@@ -873,6 +874,19 @@ const actions = {
     await trace();
   },
   'run-trace': trace,
+  'trace-report': () => {
+    if (!state.trace) return;
+    const { steps, connections } = state.trace;
+    const used = new Set(steps.flatMap(s => [...s.inputs, ...s.outputs]));
+    const report = {
+      projectName: state.project.name, dataName: getData(state.traceData).name, startId: state.traceStart,
+      direction: traceDirections.find(d => d.id === state.direction).name, steps, connections,
+      datasets: state.project.datasets.filter(d => used.has(d.id)).map(({ id, name, color }) => ({ id, name, color })),
+    };
+    const popup = window.open('/trace.html', '_blank', 'popup,width=1180,height=850,resizable=yes,scrollbars=yes');
+    if (!popup) return toast('Разрешите всплывающие окна для OpenProcess и снова откройте маршрут.');
+    reportWindows.set(popup, report);
+  },
   layout: async () => {
     const p = proc(),
       version = state.version;

@@ -126,6 +126,9 @@
   stroke: #6977c9;
   stroke-width: 2.25;
 }
+.op-trace-number { pointer-events: none; }
+.op-trace-number rect { fill: #4a4aa9; stroke: white; stroke-width: 1.5; }
+.op-trace-number text { fill: white; font: 700 12px 'Segoe UI', sans-serif; }
 .op-untraced {
   opacity: 0.3;
 }

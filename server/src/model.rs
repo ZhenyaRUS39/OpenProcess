@@ -1,5 +1,5 @@
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 type Checked<T> = Result<T, String>;
 
@@ -473,7 +473,7 @@ pub fn trace(
         outgoing[e.from].push(i);
         incoming[e.to].push(i);
     }
-    let mut used = BTreeSet::new();
+    let mut used: BTreeMap<usize, HashSet<&str>> = BTreeMap::new();
     let mut inputs = vec![HashSet::new(); nodes.len()];
     let mut outputs = vec![HashSet::new(); nodes.len()];
     // Не меняем направление посередине маршрута: параллельные потребители
@@ -508,7 +508,7 @@ pub fn trace(
                 for &r in adjacent {
                     let edge = &routes[r];
                     if edge.data.iter().any(|d| d == data) {
-                        used.insert(r);
+                        used.entry(r).or_default().insert(data);
                         queue.push_back((if forward { edge.to } else { edge.from }, !output, data));
                     }
                 }
@@ -532,7 +532,7 @@ pub fn trace(
         }
     }
     let arcs = used
-        .iter()
+        .keys()
         .map(|&i| (routes[i].from, routes[i].to))
         .collect::<Vec<_>>();
     let cols = columns(nodes.len(), &arcs);
@@ -554,12 +554,22 @@ pub fn trace(
         };
         result_nodes.push(&node["id"]);
         steps.push(
-            json!({"processId":pid,"nodeId":node["id"],"transformation":node["transformation"],
+            json!({"processId":pid,"nodeId":node["id"],"column":cols[i],"transformation":node["transformation"],
             "inputs":filtered("inputs",&inputs[i]),"outputs":filtered("outputs",&outputs[i])}),
         );
     }
-    let (links, edges): (Vec<_>, Vec<_>) = used.iter().map(|&i| &routes[i]).partition(|r| r.link);
-    Ok(json!({"nodes":result_nodes, "steps":steps,
+    let connections: Vec<_> = used
+        .iter()
+        .map(|(&i, values)| {
+            let route = &routes[i];
+            let data: Vec<_> = route.data.iter()
+                .filter(|v| values.contains(v.as_str().unwrap()))
+                .collect();
+            json!({"from":nodes[route.from].1["id"], "to":nodes[route.to].1["id"], "data":data})
+        })
+        .collect();
+    let (links, edges): (Vec<_>, Vec<_>) = used.keys().map(|&i| &routes[i]).partition(|r| r.link);
+    Ok(json!({"nodes":result_nodes, "steps":steps, "connections":connections,
         "edges":edges.into_iter().map(|r|r.id).collect::<Vec<_>>(),
         "links":links.into_iter().map(|r|r.id).collect::<Vec<_>>()}))
 }

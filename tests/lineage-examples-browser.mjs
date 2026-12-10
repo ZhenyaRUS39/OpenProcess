@@ -12,12 +12,12 @@ export async function checkLineageExamples(page, action, saveDialog, stored) {
   const rows = page.locator('.step-row button');
   const traceIds = () => rows.evaluateAll(buttons => buttons.map(button => button.dataset.node));
 
-  for (const [id, process, output, prefix, keys, result] of samples) {
+  for (const [id, processId, output, prefix, keys, result] of samples) {
     const expected = keys.map(key => prefix + '-' + key);
     await action('examples');
     await page.getByLabel('Пример', { exact: true }).selectOption(id);
     await saveDialog();
-    await page.locator('[data-process="' + process + '"]').click();
+    await page.locator('[data-process="' + processId + '"]').click();
     const model = await stored();
     assert.equal(model.links.length, id === 'arithmetic-lineage' ? 0 : 1);
     await page.locator('.op-node[data-id="' + expected.at(-1) + '"]').press('Space');
@@ -39,6 +39,44 @@ export async function checkLineageExamples(page, action, saveDialog, stored) {
     }
     assert.ok((await page.locator('.step-row').last().innerText()).includes(result));
 
+    const popupResult = page.waitForEvent('popup');
+    await action('trace-report');
+    const report = await popupResult;
+    const actualTitle = model.datasets.find(d => d.id === output).name;
+    await report.getByRole('heading', {name:actualTitle, exact:true}).waitFor();
+    assert.equal(await report.locator('.map-node').count(), expected.length);
+    await report.locator('.map-seed').click();
+    assert.equal(new URL(report.url()).hash, '#step-' + expected.length);
+    assert.equal(await report.locator('article').count(), expected.length);
+    assert.equal(await report.locator('article .report-rule p').first().innerText(),
+      model.processes[0].nodes[0].transformation);
+    const shownProcess = model.processes.find(p => p.id === processId);
+    for (const n of shownProcess.nodes) {
+      const number = await page.locator('.op-node[data-id="' + n.id + '"] .op-trace-number text').textContent();
+      assert.equal(Number(number), ids.indexOf(n.id) + 1);
+    }
+    const last = report.locator('article').last();
+    const inputs = last.getByRole('link', {name:/из шага/});
+    assert.equal(await inputs.count(), id === 'arithmetic-lineage' ? 2 : 1);
+    if (id === 'arithmetic-lineage') {
+      for (const key of ['math-d','math-e']) {
+        const number = ids.indexOf(key) + 1;
+        await last.locator('a[href="#step-' + number + '"]').click();
+        assert.equal(new URL(report.url()).hash, '#step-' + number);
+        await report.locator('article:target').getByRole('link', {name:/к шагу 6/}).click();
+        assert.equal(new URL(report.url()).hash, '#step-6');
+      }
+      if (process.env.OPENPROCESS_TRACE_SCREENSHOT) {
+        await report.evaluate(() => scrollTo(0, 0));
+        await report.screenshot({ path:process.env.OPENPROCESS_TRACE_SCREENSHOT });
+      }
+      await report.setViewportSize({width:390,height:844});
+      assert.ok(await report.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    } else {
+      const handoff = report.locator('#step-6').getByRole('link', { name: /из шага 5/ });
+      await handoff.click();
+      assert.equal(new URL(report.url()).hash, '#step-5');
+    }
     if (id === 'arithmetic-lineage') {
       await page.locator('#traceStart').selectOption('math-a');
       await page.locator('#traceData').selectOption('value-a');
@@ -51,6 +89,10 @@ export async function checkLineageExamples(page, action, saveDialog, stored) {
     await action('close-panel');
     await action('undo');
     assert.equal((await stored()).name, original);
+    await report.reload();
+    await report.getByRole('heading', {name:actualTitle, exact:true}).waitFor();
+    assert.equal(await report.locator('article').count(), expected.length);
+    await report.close();
   }
   console.log('Verified all three embedded lineage examples from the final output and both arithmetic branches');
 }

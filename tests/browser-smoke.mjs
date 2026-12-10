@@ -97,6 +97,7 @@ try {
   assert.ok((await page.getByLabel('Адрес MCP · Streamable HTTP').inputValue()).endsWith(':' + port + '/mcp'));
   await action('close-dialog');
   await action('network-settings');
+  await page.getByLabel('Порт при запуске').waitFor({state:'visible'});
   assert.equal(await keyField.count(),0);
   await page.getByLabel('Включить MCP для агентов').uncheck();
   await saveDialog();

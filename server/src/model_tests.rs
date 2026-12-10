@@ -70,6 +70,10 @@ fn targeted_trace_crosses_process_boundaries_without_sibling_routes() {
     );
     assert_eq!(strings(&result["edges"]), BTreeSet::from(["a1"]));
     assert_eq!(strings(&result["links"]), BTreeSet::from(["transfer"]));
+    assert_eq!(result["connections"], json!([
+        {"from":"start","to":"split","data":["a"]},
+        {"from":"split","to":"end","data":["b"]}
+    ]));
     let steps = result["steps"].as_array().unwrap();
     assert_eq!(
         steps
@@ -82,6 +86,15 @@ fn targeted_trace_crosses_process_boundaries_without_sibling_routes() {
     assert_eq!(steps[1]["outputs"], json!(["b"]));
     assert_eq!(steps[1]["transformation"], "Очистить и сверить");
     assert_eq!(steps[2]["processId"], "q");
+}
+
+#[test]
+fn a_multi_data_arrow_reports_only_the_values_traced() {
+    let mut doc = project();
+    doc["processes"][0]["nodes"][0]["outputs"] = json!(["a", "c"]);
+    doc["processes"][0]["edges"][0]["data"] = json!(["c", "a"]);
+    let result = trace(&doc, "q", "end", "b", "upstream").unwrap();
+    assert_eq!(result["connections"][0]["data"], json!(["a"]));
 }
 
 #[test]

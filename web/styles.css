@@ -542,7 +542,6 @@ button.primary {
 .smaller {
   font-size: 12px;
 }
-.step-row,
 .list-item {
   border-top: 1px solid var(--line);
   padding: 10px 0;
@@ -551,22 +550,16 @@ button.primary {
   justify-content: space-between;
   align-items: center;
 }
-.step-row {
-  align-items: flex-start;
-}
-.step-row button {
-  font-weight: 600;
-  padding: 0;
-  text-align: left;
-}
-.step-row p {
-  margin-top: 4px;
-  font-size: 12px;
-  white-space: pre-line;
-}
-.step-row .chip {
-  margin-top: 4px;
-}
+.trace-result-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin:19px 0 12px; }
+.trace-result-head .btn { color:var(--accent-dark); }
+.trace-list { list-style:none; margin:0; padding:0; }
+.step-row { display:grid; grid-template-columns:24px minmax(0,1fr); position:relative; gap:9px; padding:0 0 16px; }
+.step-row:not(:last-child)::before { content:''; position:absolute; width:2px; background:#dedff4; left:11px; top:23px; bottom:0; }
+.step-index { display:grid; place-items:center; align-self:start; min-height:24px; border-radius:7px; color:var(--accent-dark); background:var(--tint); font-weight:700; font-size:12px; }
+.step-row small { display:block; overflow-wrap:anywhere; }
+.step-row button { font-weight:650; padding:1px 0; text-align:left; overflow-wrap:anywhere; }
+.step-row p { font-size:12px; color:var(--muted); margin:3px 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.step-row .chip { margin:3px 3px 0 0; max-width:100%; overflow-wrap:anywhere; }
 .list-item > div {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -585,9 +578,6 @@ button.primary {
 }
 .inspector label.field {
   margin: 12px 0;
-}
-.trace-status {
-  margin: 15px 0 7px;
 }
 .panel-swatch {
   background: var(--sw);
