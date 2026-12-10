@@ -12,6 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { checkBpmn } from './bpmn-browser.mjs';
 import { checkBpmnImport } from './bpmn-import-browser.mjs';
 import { checkGroupDrag } from './group-drag-browser.mjs';
+import { checkLineageExamples } from './lineage-examples-browser.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -108,6 +109,7 @@ try {
   await action('close-panel');
   if (process.env.OPENPROCESS_FINANCE_SCREENSHOT)
     await page.screenshot({ path: process.env.OPENPROCESS_FINANCE_SCREENSHOT });
+  await checkLineageExamples(page, action, saveDialog, stored);
   await action('examples');
   await page.getByLabel('Пример', { exact: true }).selectOption('concrete-acceptance');
   await action('close-dialog');

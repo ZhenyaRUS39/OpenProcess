@@ -1,0 +1,514 @@
+{
+  "version": 1,
+  "name": "IT-продукт · Скорость запуска видео",
+  "datasets": [
+    {
+      "id": "play-data-raw",
+      "name": "8 строк телеметрии",
+      "color": "#426b9b"
+    },
+    {
+      "id": "play-data-parse",
+      "name": "8 записей событий",
+      "color": "#426b9b"
+    },
+    {
+      "id": "play-data-dedupe",
+      "name": "7 уникальных событий",
+      "color": "#426b9b"
+    },
+    {
+      "id": "play-data-filter",
+      "name": "6 событий prod",
+      "color": "#426b9b"
+    },
+    {
+      "id": "play-data-utc",
+      "name": "6 отметок в UTC",
+      "color": "#426b9b"
+    },
+    {
+      "id": "play-data-pairs",
+      "name": "3 пары start / frame",
+      "color": "#426b9b"
+    },
+    {
+      "id": "play-data-elapsed",
+      "name": "800, 1600, 2400 мс",
+      "color": "#397b72"
+    },
+    {
+      "id": "play-data-seconds",
+      "name": "0,8 / 1,6 / 2,4 с",
+      "color": "#397b72"
+    },
+    {
+      "id": "play-data-flags",
+      "name": "Признаки 1, 1, 0",
+      "color": "#397b72"
+    },
+    {
+      "id": "play-data-ratio",
+      "name": "2 из 3 · 66,67 %",
+      "color": "#397b72"
+    },
+    {
+      "id": "play-data-decision",
+      "name": "Расширение отложено",
+      "color": "#397b72"
+    }
+  ],
+  "processes": [
+    {
+      "id": "play-p1",
+      "name": "1. Телеметрия видеоплеера",
+      "description": "Начните с исходной записи и проследите пять преобразований.",
+      "sections": [],
+      "nodes": [
+        {
+          "id": "play-raw",
+          "name": "Журнал плеера",
+          "kind": "input",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 48,
+          "y": 110,
+          "section": "",
+          "inputs": [],
+          "outputs": [
+            "play-data-raw"
+          ],
+          "transformation": "При пробном выпуске версии 4.8 плеер пишет события начала просмотра и показа первого кадра. Все строки ниже относятся к 12 ноября. Формат строки — идентификатор события | просмотр | среда | событие | время.\n\nS1|P1|prod|start|12:00:00.100+03:00\nF1|P1|prod|frame|09:00:00.900Z\nS2|P2|prod|start|12:00:10.200+03:00\nF2|P2|prod|frame|09:00:11.800Z\nF2|P2|prod|frame|09:00:11.800Z\nS3|P3|prod|start|12:00:20.400+03:00\nF3|P3|prod|frame|09:00:22.800Z\nT1|QA|test|start|09:00:30.000Z",
+          "rules": []
+        },
+        {
+          "id": "play-parse",
+          "name": "1. Разобрать строки",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 373,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-raw"
+          ],
+          "outputs": [
+            "play-data-parse"
+          ],
+          "transformation": "Разделяем каждую строку по символу | и проверяем пять полей. Время разбираем вместе со смещением. Пятая строка, например, даёт событие F2, просмотр P2, среду prod, тип frame и время 09:00:11.800Z.\n\nВсе восемь строк прошли разбор. На выходе восемь записей с именованными полями.",
+          "rules": [
+            {
+              "input": "play-data-raw",
+              "output": "play-data-parse"
+            }
+          ]
+        },
+        {
+          "id": "play-dedupe",
+          "name": "2. Убрать повтор доставки",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 698,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-parse"
+          ],
+          "outputs": [
+            "play-data-dedupe"
+          ],
+          "transformation": "Группируем записи по идентификатору события. В журнале F2 встретилось дважды с одинаковыми полями — плеер повторил отправку после потери подтверждения.\n\nОставляем первое F2. Получаем семь записей с ключами S1, F1, S2, F2, S3, F3, T1.",
+          "rules": [
+            {
+              "input": "play-data-parse",
+              "output": "play-data-dedupe"
+            }
+          ]
+        },
+        {
+          "id": "play-filter",
+          "name": "3. Отобрать рабочую среду",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 1023,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-dedupe"
+          ],
+          "outputs": [
+            "play-data-filter"
+          ],
+          "transformation": "Выбираем записи, у которых среда равна prod. Событие T1 относится к проверочному просмотру QA и уходит из расчёта продуктовой метрики.\n\nОстаются шесть событий трёх просмотров P1, P2 и P3.",
+          "rules": [
+            {
+              "input": "play-data-dedupe",
+              "output": "play-data-filter"
+            }
+          ]
+        },
+        {
+          "id": "play-utc",
+          "name": "4. Привести время к UTC",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 1348,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-filter"
+          ],
+          "outputs": [
+            "play-data-utc"
+          ],
+          "transformation": "У времени start смещение +03:00. Вычитаем три часа и сохраняем миллисекунды. Значения frame уже записаны в UTC.\n\nВремя start для P1, P2, P3 соответственно 09:00:00.100, 09:00:10.200, 09:00:20.400 UTC. Время frame — 09:00:00.900, 09:00:11.800, 09:00:22.800 UTC.",
+          "rules": [
+            {
+              "input": "play-data-filter",
+              "output": "play-data-utc"
+            }
+          ]
+        },
+        {
+          "id": "play-pairs",
+          "name": "5. Собрать пары событий",
+          "kind": "output",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 1673,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-utc"
+          ],
+          "outputs": [
+            "play-data-pairs"
+          ],
+          "transformation": "По идентификатору просмотра соединяем start с первым последующим frame. Для P1 это S1 и F1, для P2 — S2 и F2, для P3 — S3 и F3.\n\nВ следующий процесс передаём три строки с парой отметок UTC и ссылками на оба исходных события. В знаменатель метрики этого примера попадут все три завершённых запуска.",
+          "rules": [
+            {
+              "input": "play-data-utc",
+              "output": "play-data-pairs"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "play-raw-to-parse",
+          "from": "play-raw",
+          "to": "play-parse",
+          "data": [
+            "play-data-raw"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-parse-to-dedupe",
+          "from": "play-parse",
+          "to": "play-dedupe",
+          "data": [
+            "play-data-parse"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-dedupe-to-filter",
+          "from": "play-dedupe",
+          "to": "play-filter",
+          "data": [
+            "play-data-dedupe"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-filter-to-utc",
+          "from": "play-filter",
+          "to": "play-utc",
+          "data": [
+            "play-data-filter"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-utc-to-pairs",
+          "from": "play-utc",
+          "to": "play-pairs",
+          "data": [
+            "play-data-utc"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "play-p2",
+      "name": "2. Метрика и решение о выпуске",
+      "description": "Выберите выход последнего блока и нажмите «Проследить данные», чтобы увидеть весь путь к источнику.",
+      "sections": [],
+      "nodes": [
+        {
+          "id": "play-elapsed",
+          "name": "6. Найти задержку в мс",
+          "kind": "input",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 48,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-pairs"
+          ],
+          "outputs": [
+            "play-data-elapsed"
+          ],
+          "transformation": "Вычитаем время start из времени frame в каждой паре. Для P2 разница между 09:00:11.800 и 09:00:10.200 равна 1600 мс.\n\nПолучаем P1 = 800 мс, P2 = 1600 мс, P3 = 2400 мс. Идентификаторы просмотров сохраняются.",
+          "rules": [
+            {
+              "input": "play-data-pairs",
+              "output": "play-data-elapsed"
+            }
+          ]
+        },
+        {
+          "id": "play-seconds",
+          "name": "7. Перевести в секунды",
+          "kind": "step",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 373,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-elapsed"
+          ],
+          "outputs": [
+            "play-data-seconds"
+          ],
+          "transformation": "Делим каждое значение в миллисекундах на 1000, чтобы сравнить задержку с порогом продукта в секундах.\n\nP1 = 800 / 1000 = 0,8 с. P2 = 1,6 с. P3 = 2,4 с. Сравнение использует исходную точность.",
+          "rules": [
+            {
+              "input": "play-data-elapsed",
+              "output": "play-data-seconds"
+            }
+          ]
+        },
+        {
+          "id": "play-flags",
+          "name": "8. Проверить порог 2 с",
+          "kind": "step",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 698,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-seconds"
+          ],
+          "outputs": [
+            "play-data-flags"
+          ],
+          "transformation": "Присваиваем просмотру 1, если первый кадр появился за 2 секунды или быстрее, иначе 0.\n\nP1: 0,8 ≤ 2 → 1. P2: 1,6 ≤ 2 → 1. P3: 2,4 > 2 → 0. Именно просмотр P3 снизит долю быстрых запусков.",
+          "rules": [
+            {
+              "input": "play-data-seconds",
+              "output": "play-data-flags"
+            }
+          ]
+        },
+        {
+          "id": "play-ratio",
+          "name": "9. Вычислить долю",
+          "kind": "step",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 1023,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-flags"
+          ],
+          "outputs": [
+            "play-data-ratio"
+          ],
+          "transformation": "Сумма признаков 1 + 1 + 0 = 2. Число оценённых просмотров равно 3. Доля быстрых запусков = 2 / 3.\n\nХраним числитель и знаменатель. В отчёте версия 4.8 получает 66,67 % после округления до сотых.",
+          "rules": [
+            {
+              "input": "play-data-flags",
+              "output": "play-data-ratio"
+            }
+          ]
+        },
+        {
+          "id": "play-decision",
+          "name": "10. Решить судьбу выпуска",
+          "kind": "output",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 1348,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "play-data-ratio"
+          ],
+          "outputs": [
+            "play-data-decision"
+          ],
+          "transformation": "В этом учебном выпуске команда расширяет аудиторию, если доля быстрых запусков достигает 90 %. Сравниваем точные доли: 2 / 3 < 0,90.\n\nРасширение выпуска 4.8 отложено. До цели не хватает 23,33 процентного пункта после округления. Выберите этот выход для трассировки вплоть до строки F3.",
+          "rules": [
+            {
+              "input": "play-data-ratio",
+              "output": "play-data-decision"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "play-elapsed-to-seconds",
+          "from": "play-elapsed",
+          "to": "play-seconds",
+          "data": [
+            "play-data-elapsed"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-seconds-to-flags",
+          "from": "play-seconds",
+          "to": "play-flags",
+          "data": [
+            "play-data-seconds"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-flags-to-ratio",
+          "from": "play-flags",
+          "to": "play-ratio",
+          "data": [
+            "play-data-flags"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "play-ratio-to-decision",
+          "from": "play-ratio",
+          "to": "play-decision",
+          "data": [
+            "play-data-ratio"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "links": [
+    {
+      "id": "play-handoff",
+      "fromProcess": "play-p1",
+      "fromNode": "play-pairs",
+      "toProcess": "play-p2",
+      "toNode": "play-elapsed",
+      "data": [
+        "play-data-pairs"
+      ]
+    }
+  ]
+}

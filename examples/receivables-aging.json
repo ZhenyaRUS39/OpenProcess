@@ -1,0 +1,514 @@
+{
+  "version": 1,
+  "name": "Бухгалтерия · Дебиторская задолженность",
+  "datasets": [
+    {
+      "id": "ar-data-raw",
+      "name": "3 акта и 3 платежа",
+      "color": "#426b9b"
+    },
+    {
+      "id": "ar-data-register",
+      "name": "Регистр из 6 строк",
+      "color": "#426b9b"
+    },
+    {
+      "id": "ar-data-post",
+      "name": "Движения по счёту 62.01",
+      "color": "#426b9b"
+    },
+    {
+      "id": "ar-data-cutoff",
+      "name": "5 движений января",
+      "color": "#426b9b"
+    },
+    {
+      "id": "ar-data-match",
+      "name": "Оплаты по трём актам",
+      "color": "#426b9b"
+    },
+    {
+      "id": "ar-data-open",
+      "name": "Открытые суммы по актам",
+      "color": "#426b9b"
+    },
+    {
+      "id": "ar-data-days",
+      "name": "21, 6 и 0 дней",
+      "color": "#397b72"
+    },
+    {
+      "id": "ar-data-bands",
+      "name": "Акты по срокам",
+      "color": "#397b72"
+    },
+    {
+      "id": "ar-data-totals",
+      "name": "Ведомость на 150 000 ₽",
+      "color": "#397b72"
+    },
+    {
+      "id": "ar-data-risk",
+      "name": "Оценка риска 14 500 ₽",
+      "color": "#397b72"
+    },
+    {
+      "id": "ar-data-net",
+      "name": "Ожидается 135 500 ₽",
+      "color": "#397b72"
+    }
+  ],
+  "processes": [
+    {
+      "id": "ar-p1",
+      "name": "1. Учёт продаж и оплат",
+      "description": "Начните с исходной записи и проследите пять преобразований.",
+      "sections": [],
+      "nodes": [
+        {
+          "id": "ar-raw",
+          "name": "Акты и выписка банка",
+          "kind": "input",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 48,
+          "y": 110,
+          "section": "",
+          "inputs": [],
+          "outputs": [
+            "ar-data-raw"
+          ],
+          "transformation": "Сверяем расчёты на 31.01.2026. На начало месяца сальдо нулевое. В учебном регистре все расчёты в рублях, НДС не выделяется.\n\nАкты (дата; клиент и номер; сумма в тыс. ₽; срок оплаты):\n02.01 — Альфа / А-10 — 90 — до 10.01\n12.01 — Бета / Б-20 — 60 — до 25.01\n24.01 — Вега / В-30 — 40 — до 10.02\n\nВыписка (дата; платёж; назначение; сумма в ₽):\n15.01 — П-1 — Альфа / А-10 — 30 000\n28.01 — П-2 — Бета / Б-20 — 10 000\n02.02 — П-3 — Альфа / А-10 — 20 000",
+          "rules": []
+        },
+        {
+          "id": "ar-register",
+          "name": "1. Привести к рублям",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 373,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-raw"
+          ],
+          "outputs": [
+            "ar-data-register"
+          ],
+          "transformation": "Для актов умножаем сумму в тысячах на 1000. Для банка сохраняем рубли. Каждой строке присваиваем дату 2026 года, тип документа, номер, клиента и ссылку на акт. Из акта переносим срок оплаты.\n\nА-10: 90 × 1000 = 90 000 ₽. Б-20: 60 000 ₽. В-30: 40 000 ₽. Платежи П-1, П-2 и П-3 составляют 30 000, 10 000 и 20 000 ₽.",
+          "rules": [
+            {
+              "input": "ar-data-raw",
+              "output": "ar-data-register"
+            }
+          ]
+        },
+        {
+          "id": "ar-post",
+          "name": "2. Разнести по счетам",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 698,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-register"
+          ],
+          "outputs": [
+            "ar-data-post"
+          ],
+          "transformation": "Из каждого акта формируем запись Дт 62.01 / Кт 90.01. Из каждого платежа — Дт 51 / Кт 62.01. Сохраняем дату, клиента и номер акта в аналитике движения.\n\nДо отбора по дате в дебете 62.01 три продажи на 190 000 ₽, в кредите три поступления на 60 000 ₽.",
+          "rules": [
+            {
+              "input": "ar-data-register",
+              "output": "ar-data-post"
+            }
+          ]
+        },
+        {
+          "id": "ar-cutoff",
+          "name": "3. Закрыть январь",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 1023,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-post"
+          ],
+          "outputs": [
+            "ar-data-cutoff"
+          ],
+          "transformation": "Оставляем движения с датой не позже 31.01.2026. П-3 на 20 000 ₽ датирован 02.02 и попадёт в следующий период.\n\nВ январе остаются три продажи на 190 000 ₽ и два платежа на 40 000 ₽.",
+          "rules": [
+            {
+              "input": "ar-data-post",
+              "output": "ar-data-cutoff"
+            }
+          ]
+        },
+        {
+          "id": "ar-match",
+          "name": "4. Сопоставить оплаты",
+          "kind": "step",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 1348,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-cutoff"
+          ],
+          "outputs": [
+            "ar-data-match"
+          ],
+          "transformation": "Группируем движения по паре «клиент и акт». Назначение П-1 соответствует Альфе / А-10, П-2 — Бете / Б-20. По Веге / В-30 январских оплат нет.\n\nВыход — пары «начислено / оплачено»: А-10 — 90 000 / 30 000, Б-20 — 60 000 / 10 000, В-30 — 40 000 / 0 ₽. К каждой паре прикрепляем срок из акта.",
+          "rules": [
+            {
+              "input": "ar-data-cutoff",
+              "output": "ar-data-match"
+            }
+          ]
+        },
+        {
+          "id": "ar-open",
+          "name": "5. Рассчитать остатки",
+          "kind": "output",
+          "shape": "round",
+          "color": "#426b9b",
+          "x": 1673,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-match"
+          ],
+          "outputs": [
+            "ar-data-open"
+          ],
+          "transformation": "По каждому акту вычитаем сопоставленные оплаты из начислений. А-10: 90 000 − 30 000 = 60 000 ₽ к 10.01. Б-20: 60 000 − 10 000 = 50 000 ₽ к 25.01. В-30: 40 000 − 0 = 40 000 ₽ к 10.02.\n\nВо второй процесс передаём три открытые позиции со сроками и общей суммой 150 000 ₽.",
+          "rules": [
+            {
+              "input": "ar-data-match",
+              "output": "ar-data-open"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "ar-raw-to-register",
+          "from": "ar-raw",
+          "to": "ar-register",
+          "data": [
+            "ar-data-raw"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-register-to-post",
+          "from": "ar-register",
+          "to": "ar-post",
+          "data": [
+            "ar-data-register"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-post-to-cutoff",
+          "from": "ar-post",
+          "to": "ar-cutoff",
+          "data": [
+            "ar-data-post"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-cutoff-to-match",
+          "from": "ar-cutoff",
+          "to": "ar-match",
+          "data": [
+            "ar-data-cutoff"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-match-to-open",
+          "from": "ar-match",
+          "to": "ar-open",
+          "data": [
+            "ar-data-match"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "ar-p2",
+      "name": "2. Возраст и оценка долга",
+      "description": "Выберите выход последнего блока и нажмите «Проследить данные», чтобы увидеть весь путь к источнику.",
+      "sections": [],
+      "nodes": [
+        {
+          "id": "ar-days",
+          "name": "6. Вычислить просрочку",
+          "kind": "input",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 48,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-open"
+          ],
+          "outputs": [
+            "ar-data-days"
+          ],
+          "transformation": "Для каждой позиции берём максимум из нуля и разности между 31.01 и сроком оплаты в календарных днях. А-10: 31 − 10 = 21 день при долге 60 000 ₽. Б-20: 31 − 25 = 6 дней при долге 50 000 ₽. У В-30 срок впереди, поэтому для 40 000 ₽ просрочка равна нулю.",
+          "rules": [
+            {
+              "input": "ar-data-open",
+              "output": "ar-data-days"
+            }
+          ]
+        },
+        {
+          "id": "ar-bands",
+          "name": "7. Назначить интервалы",
+          "kind": "step",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 373,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-days"
+          ],
+          "outputs": [
+            "ar-data-bands"
+          ],
+          "transformation": "К каждой позиции добавляем интервал по числу дней просрочки. Ноль — «в срок», от 1 до 15 — «1–15 дней», от 16 до 30 — «16–30 дней», далее — «свыше 30 дней».\n\nВ-30 (40 000 ₽) попадает в первую группу, Б-20 (50 000 ₽) — во вторую, А-10 (60 000 ₽) — в третью.",
+          "rules": [
+            {
+              "input": "ar-data-days",
+              "output": "ar-data-bands"
+            }
+          ]
+        },
+        {
+          "id": "ar-totals",
+          "name": "8. Суммировать по срокам",
+          "kind": "step",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 698,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-bands"
+          ],
+          "outputs": [
+            "ar-data-totals"
+          ],
+          "transformation": "Складываем открытые суммы по интервалам. В срок — 40 000 ₽, 1–15 дней — 50 000 ₽, 16–30 дней — 60 000 ₽, свыше 30 дней — 0 ₽. Сохраняем номера актов в расшифровке.\n\nКонтроль: 40 000 + 50 000 + 60 000 = 150 000 ₽, что совпадает с январским дебетом за вычетом кредита.",
+          "rules": [
+            {
+              "input": "ar-data-bands",
+              "output": "ar-data-totals"
+            }
+          ]
+        },
+        {
+          "id": "ar-risk",
+          "name": "9. Взвесить риск",
+          "kind": "step",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 1023,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-totals"
+          ],
+          "outputs": [
+            "ar-data-risk"
+          ],
+          "transformation": "Применяем условные веса внутренней модели к остатку каждой группы. В срок: 40 000 × 0% = 0 ₽. 1–15 дней: 50 000 × 5% = 2 500 ₽. 16–30 дней: 60 000 × 20% = 12 000 ₽. Свыше 30 дней: 0 × 50% = 0 ₽.\n\nВ расчётную ведомость переносим остатки 150 000 ₽ и суммарную оценку риска 14 500 ₽.",
+          "rules": [
+            {
+              "input": "ar-data-totals",
+              "output": "ar-data-risk"
+            }
+          ]
+        },
+        {
+          "id": "ar-net",
+          "name": "10. Оценить поступления",
+          "kind": "output",
+          "shape": "round",
+          "color": "#397b72",
+          "x": 1348,
+          "y": 110,
+          "section": "",
+          "inputs": [
+            "ar-data-risk"
+          ],
+          "outputs": [
+            "ar-data-net"
+          ],
+          "transformation": "Вычитаем оценку риска из открытой суммы по каждой группе. В срок ожидаем 40 000 ₽, по Б-20 — 47 500 ₽, по А-10 — 48 000 ₽. Итог управленческого отчёта на 31.01: 150 000 − 14 500 = 135 500 ₽. Расшифровка ведёт к актам и январским платежам.",
+          "rules": [
+            {
+              "input": "ar-data-risk",
+              "output": "ar-data-net"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "ar-days-to-bands",
+          "from": "ar-days",
+          "to": "ar-bands",
+          "data": [
+            "ar-data-days"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-bands-to-totals",
+          "from": "ar-bands",
+          "to": "ar-totals",
+          "data": [
+            "ar-data-bands"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-totals-to-risk",
+          "from": "ar-totals",
+          "to": "ar-risk",
+          "data": [
+            "ar-data-totals"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        {
+          "id": "ar-risk-to-net",
+          "from": "ar-risk",
+          "to": "ar-net",
+          "data": [
+            "ar-data-risk"
+          ],
+          "color": "#74839a",
+          "width": 2,
+          "style": "orthogonal",
+          "fromPort": {
+            "side": "right",
+            "t": 0.5
+          },
+          "toPort": {
+            "side": "left",
+            "t": 0.5
+          }
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "links": [
+    {
+      "id": "ar-handoff",
+      "fromProcess": "ar-p1",
+      "fromNode": "ar-open",
+      "toProcess": "ar-p2",
+      "toNode": "ar-days",
+      "data": [
+        "ar-data-open"
+      ]
+    }
+  ]
+}

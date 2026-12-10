@@ -29,7 +29,13 @@ fn main() -> io::Result<()> {
     let mut table = String::from("&[\n");
     assets(&web, &web, &mut table)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for name in ["construction-finance.json", "concrete-acceptance.json"] {
+    for name in [
+        "construction-finance.json",
+        "concrete-acceptance.json",
+        "arithmetic-lineage.json",
+        "video-startup.json",
+        "receivables-aging.json",
+    ] {
         let file = root.join("examples").join(name);
         println!("cargo:rerun-if-changed={}", file.display());
         table.push_str(&format!("(\"/examples/{name}\", include_bytes!({file:?})),\n"));
