@@ -133,7 +133,25 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
             "ID вложенного процесса",
         ],
     );
-    let mut data = Sheet::new("Данные", &["ID данных", "Данные", "Цвет"]);
+    let mut data = Sheet::new(
+        "Данные",
+        &[
+            "ID данных",
+            "Данные",
+            "Цвет",
+            "Тип",
+            "Единица",
+            "Период",
+            "Одна строка",
+            "Владелец",
+            "Источник",
+            "Редакция",
+            "Лист",
+            "Столбец",
+            "Ключ",
+            "Операция",
+        ],
+    );
     let mut arrows = Sheet::new(
         "Стрелки",
         &[
@@ -200,6 +218,17 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
             s(item, "id").into(),
             s(item, "name").into(),
             s(item, "color").into(),
+            s(item, "valueType").into(),
+            s(item, "unit").into(),
+            s(item, "period").into(),
+            s(item, "grain").into(),
+            s(item, "owner").into(),
+            s(item, "source").into(),
+            s(item, "sourceVersion").into(),
+            s(item, "sheet").into(),
+            s(item, "column").into(),
+            s(item, "keyField").into(),
+            s(&item["calc"], "op").into(),
         ]);
     }
     for process in items(p, "processes") {
@@ -251,7 +280,26 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
                     text.into(),
                 ]);
             };
+            for external in items(n, "externalInputs") {
+                add_rule(
+                    "Внешний вход",
+                    s(external, "supplier"),
+                    datasets[s(external, "dataId")],
+                );
+            }
+            let constants = items(n, "constants");
+            for output in constants {
+                add_rule("Константа", "", datasets[output.as_str().unwrap()]);
+            }
             match n["rules"].as_array() {
+                None if !constants.is_empty() => {
+                    for output in items(n, "outputs")
+                        .iter()
+                        .filter(|v| !constants.contains(v))
+                    {
+                        add_rule("Все входы", &ins, datasets[output.as_str().unwrap()]);
+                    }
+                }
                 None => add_rule("Все входы ко всем выходам", &ins, &outs),
                 Some(entries) if entries.is_empty() => {
                     add_rule("Внутренних зависимостей нет", "", "")
@@ -259,7 +307,11 @@ fn workbook_sheets(p: &Value) -> Vec<Sheet> {
                 Some(entries) => {
                     for rule in entries {
                         add_rule(
-                            "По правилу",
+                            match s(rule, "role") {
+                                "filter" => "Отбор",
+                                "key" => "Ключ",
+                                _ => "По правилу",
+                            },
                             datasets[s(rule, "input")],
                             datasets[s(rule, "output")],
                         );

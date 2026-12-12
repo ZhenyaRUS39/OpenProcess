@@ -55,6 +55,15 @@
   font-weight: 700;
   letter-spacing: 0.85px;
 }
+.op-data-field,.op-issue {cursor:pointer}
+.op-data-field:hover rect,.op-data-field:focus-visible rect {fill:#7278c8; fill-opacity:.15}
+.op-data-field.active rect {fill:#7778ed;fill-opacity:.12}
+.op-data-field.active .op-data-value {font-weight:700;fill:#4546ae}
+.op-issue text {font-weight:800;fill:white;font-size:13px}
+.op-issue:hover circle,.op-issue:focus-visible circle {stroke:#ffe0b5;stroke-width:3}
+.op-edge-label [data-payload] ~ * {pointer-events:none}
+.op-edge-label [data-payload]:hover {fill:#6b6bda;fill-opacity:.11}
+@media print {.op-issue {display:none}}
 .op-node-title {
   font-size: 18px;
   fill: #242c37;

@@ -118,6 +118,10 @@ test('MCP lifecycle, saved startup port, LAN access and token boundaries', async
     assert.equal(JSON.parse((await call('get_process',{processId:'fin-outlook'})).content[0].text).id,'fin-outlook');
     const trace = await call('trace_data',{processId:'fin-outlook',nodeId:'fin-decision',dataId:'fin-decision',direction:'upstream'});
     assert.ok(JSON.parse(trace.content[0].text).nodes.includes('fin-bank-in'));
+    const diagnostics = await call('check_project',{});
+    assert.ok(JSON.parse(diagnostics.content[0].text).issues.some(i=>i.kind==='implicitRule'));
+    const simulation = await call('simulate',{});
+    assert.equal(JSON.parse(simulation.content[0].text).steps.find(s=>s.dataId==='fin-short').after,3);
     assert.ok(ls.result.tools.some(tool=>tool.name==='save_project' && tool.annotations.readOnlyHint === false));
     const edited = structuredClone(sample);
     edited.processes[0].nodes[0].name = 'Смета проверена агентом';

@@ -4,6 +4,9 @@ import { icon, esc, safeColor, chip, button, tool, options, api, download, plura
 import { makeForms, kinds } from './forms.js';
 import { notationById, paletteMarkup } from './bpmn.js';
 import { setupBpmnImport } from './import-bpmn.js';
+import { openDiagnostics } from './diagnostics.js';
+import { openScenario } from './scenario.js';
+import { showEvents } from './events.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -17,6 +20,8 @@ const state = {
   traceView: false,
   traceStart: null,
   traceData: null,
+  traceSide: null,
+  issues: [],
   direction: 'both',
   traceToken: 0,
   revision: 0,
@@ -40,6 +45,9 @@ const selected = () =>
   state.selection && proc()?.[lists[state.selection.kind]]?.find((x) => x.id === state.selection.id);
 const ids = (values = []) => values.map(getData).filter(Boolean);
 const chips = (values) => ids(values).map(chip).join('') || '<span class="muted">—</span>';
+const fields = (values, node, side) => ids(values).map(d =>
+  `<button class="inspect-data" data-inspect="${esc(d.id)}" data-node="${esc(node)}" data-side="${side}" title="Проследить · ${esc(d.name)}">${chip(d)}${icon('route',13)}</button>`
+).join('') || '<span class="muted">—</span>';
 const traceDirections = [
   { id: 'both', name: 'Весь маршрут' },
   { id: 'upstream', name: 'До выбранных данных' },
@@ -47,9 +55,19 @@ const traceDirections = [
 ];
 const reportWindows = new WeakMap();
 window.addEventListener('message', (event) => {
-  if (event.origin !== location.origin || event.data !== 'openprocess:request-trace') return;
+  if (event.origin !== location.origin) return;
   const report = reportWindows.get(event.source);
-  if (report) event.source.postMessage({ type: 'openprocess:trace', report }, event.origin);
+  if (!report) return;
+  if (event.data === 'openprocess:request-trace')
+    event.source.postMessage({ type: 'openprocess:trace', report }, event.origin);
+  if (event.data?.type === 'openprocess:jump' && !document.querySelector('dialog[open]')) {
+    const { processId, nodeId } = event.data;
+    if (!report.processes.some(p => p.id === processId && p.nodes.some(n => n.id === nodeId))) return;
+    window.focus();
+    visit(processId, nodeId, report.version === state.version && report.revision === state.revision);
+    if (report.revision !== state.revision || report.version !== state.version)
+      toast('Проект изменился с момента открытия отчёта. Постройте маршрут заново.');
+  }
 });
 const counts = (p) => [
   plural(p.nodes.length, ['блок', 'блока', 'блоков']),
@@ -63,6 +81,8 @@ function toast(msg) {
   toastTimer = setTimeout(() => ($('toast').hidden = true), 4200);
 }
 const diagram = new Diagram($('canvas'), {
+  inspect: inspectData,
+  issue: (id) => checkProject(id).catch(e => toast(e.message)),
   select,
   selectNodes: (ids) => setSelection(nodeSelection(ids)),
   edit: (k, id) => forms.edit(k, id),
@@ -101,6 +121,7 @@ function changed({ preserveTrace = false } = {}) {
   if (!preserveTrace) {
     state.trace = null;
     state.traceToken++;
+    refreshIssues();
   }
   if (!proc()) return;
   state.processId = proc().id;
@@ -122,6 +143,9 @@ function change(edit, options) {
     throw e;
   }
   if (before === snapshot()) return;
+  const wiki = state.project.wiki;
+  if (wiki && !options?.preserveTrace && wiki.generatedAt === JSON.parse(before).wiki?.generatedAt)
+    wiki.stale = true;
   state.undo.push(before);
   if (state.undo.length > historyLimit) state.undo.shift();
   state.redo = [];
@@ -165,6 +189,7 @@ function accept(remote, reset = true) {
   state.conflict = false;
   state.trace = null;
   state.traceToken++;
+  refreshIssues();
   if (reset) {
     state.selection = null;
     state.undo = [];
@@ -199,6 +224,7 @@ function switchProcess(id, keepTrace = false) {
     state.traceView = false;
     state.traceStart = null;
     state.traceData = null;
+    state.traceSide = null;
     state.traceToken++;
   }
   document.body.classList.remove('mobile-open');
@@ -216,7 +242,7 @@ function renderSidebar() {
     ${p.datasets
       .map((d) => {
         const v = state.visibility[d.id] || 'show';
-        return `<div class="data-row ${v}"><i class="swatch" style="--sw:${safeColor(d.color)}"></i><button class="data-name" data-data="${esc(d.id)}" title="Свойства данных">${esc(d.name)}</button><button class="iconbtn" data-visible="${esc(d.id)}" title="${visible[v][1]} · изменить видимость" aria-label="${esc(d.name)}. ${visible[v][1]}. Изменить видимость">${icon(visible[v][0], 14)}</button></div>`;
+        return `<div class="data-row ${v}"><i class="swatch" style="--sw:${safeColor(d.color)}"></i><button class="data-name" data-inspect="${esc(d.id)}" title="${esc(d.name)} · Проследить данные">${esc(d.name)}</button><button class="iconbtn" data-data="${esc(d.id)}" title="Паспорт данных" aria-label="Паспорт · ${esc(d.name)}">${icon('edit',14)}</button><button class="iconbtn" data-visible="${esc(d.id)}" title="${visible[v][1]} · изменить видимость" aria-label="${esc(d.name)}. ${visible[v][1]}. Изменить видимость">${icon(visible[v][0], 14)}</button></div>`;
       })
       .join('')}</section>
     </div><div class="sidebar-bottom"><button class="nav-row" data-action="examples">${icon('folder', 16)}Примеры проектов</button><button class="nav-row" data-action="network-settings">${icon('server', 16)}Сеть и агенты</button><button class="nav-row" data-action="help">${icon('help', 16)}Управление схемой</button></div>`;
@@ -234,7 +260,11 @@ function renderHeader() {
   <div class="title-buttons">${button('layout', 'Автовыравнивание', 'layout', 'small')}${tool('process-menu', 'Настройки процесса', 'dots')}</div></div>
   <div class="statline">${counts(p).map(esc).join('<i class="bullet"></i>')}<i class="bullet"></i>${plural(p.sections.length, ['раздел', 'раздела', 'разделов'])}</div>
   <div class="header-tabs"><button class="tab ${state.traceView ? '' : 'active'}" data-action="diagram">${icon('flow', 15)}Схема процесса</button>
-  <button class="tab ${state.traceView ? 'active' : ''}" data-action="trace">${icon('route', 15)}Трассировка данных</button></div>`;
+  <button class="tab ${state.traceView ? 'active' : ''}" data-action="trace">${icon('route', 15)}Трассировка данных</button>
+  <button class="tab" data-action="diagnostics">${icon('check',15)}Проверка <span id="issueCount"></span></button>
+  <button class="tab" data-action="project-scenario">${icon('sliders',15)}Сценарий</button>
+  <button class="tab" data-action="events">${icon('table',15)}Журнал событий</button></div>`;
+  updateIssueCount();
   document.title = p.name + ' · OpenProcess';
 }
 function renderTools() {
@@ -291,11 +321,142 @@ function renderStatus() {
   $('statusbar').innerHTML =
     `<button class="save-status ${problem ? 'warn' : ''}" data-action="save-status"><i class="status-dot"></i>${msg}</button><span class="right-status">${icon('server', 13)}Локальный сервер</span>`;
 }
+let issueSerial = 0, issueTimer, issueRequest;
+const activeIssues = () => state.issues.filter(i => !i.confirmed && i.level !== 'info');
+function updateIssueCount() {
+  if (!$('issueCount')) return;
+  $('issueCount').textContent = state.issuesError ? '!' : String(activeIssues().length || '');
+  $('issueCount').title = state.issuesError || 'Замечания по всему проекту';
+}
+function refreshIssues() {
+  issueSerial++;
+  state.issues = [];
+  state.issuesError = '';
+  issueRequest = null;
+  clearTimeout(issueTimer);
+  issueTimer = setTimeout(() => ensureIssues().catch(() => {}), 400);
+}
+function ensureIssues() {
+  if (issueRequest) return issueRequest;
+  const serial = issueSerial;
+  issueRequest = api('diagnostics', {project:state.project}).then(({issues,totals}) => {
+    if (serial !== issueSerial) return;
+    state.issues = issues;
+    state.totals = totals;
+    state.issuesError = '';
+    updateIssueCount();
+    diagram.updateIssues(issueMap());
+  }).catch(err => {
+    if (serial === issueSerial) {
+      issueRequest = null;
+      state.issuesError = err.message;
+      updateIssueCount();
+    }
+    throw err;
+  });
+  return issueRequest;
+}
+function visit(processId,nodeId,keepTrace = false) {
+  const process = state.project.processes.find(p => p.id === processId);
+  if (!process?.nodes.some(n => n.id === nodeId)) return toast('Блок больше не существует.');
+  switchProcess(processId,keepTrace);
+  select('node',nodeId);
+  diagram.centerOn(nodeId);
+}
+async function checkProject(focusId) {
+  const serial = issueSerial;
+  await ensureIssues();
+  if (serial !== issueSerial || document.querySelector('dialog[open]')) return;
+  return openDiagnostics({project:state.project, issues:state.issues, totals:state.totals, focusId, change, visit, toast,
+    edit: (p,n) => { visit(p,n); forms.node(n); },
+    editEdge: (p,e) => { switchProcess(p); select('edge',e); forms.edge(e); },
+    editLink: id => forms.edit('link',id),
+    editDataset: id => forms.dataset(id),
+  });
+}
+function scenario(nodeId,dataId) {
+  const {project,version,revision} = state;
+  return openScenario({project, revision, nodeId, dataId, change, toast,
+    isCurrent: () => state.project === project && state.version === version});
+}
+function inspectData(dataId,nodeId,side,edgeId) {
+  const edge = edgeId && proc().edges.find(e => e.id === edgeId);
+  const list = ids(edge?.data || [dataId]);
+  if (!list.length) return;
+  const locations = list.flatMap(d => state.project.processes.flatMap(p => p.nodes.flatMap(n =>
+    ['outputs','inputs'].filter(k => n[k].includes(d.id) && (!edge ||
+      (k === 'outputs' ? n.id === edge.from : n.id === edge.to)))
+      .map(k => ({p,n,k,d})))));
+  if (!locations.length) return forms.dataset(list[0].id);
+  const initial = locations.findIndex(l => l.n.id === nodeId && l.k === side && l.d.id === dataId);
+  const groups = locations.map(({p,n,k,d},i) => ({
+    id:String(i), name:(list.length>1 ? d.name+' · ' : '')+p.name+' / '+n.name+' · '+(k==='outputs'?'Выход':'Вход'),
+  }));
+  forms.modal(list.length>1 ? 'Данные на стрелке' : list[0].name,
+    `<label class="field">Место в процессе<select id="dataLocation">${options(groups,String(Math.max(0, initial)))}</select></label>
+    <div id="fieldContext"></div>
+    <div class="data-actions">${button('upstream','Откуда поступило','undo')}${button('downstream','Где используется','arrow')}${button('simulate','Что изменится','sliders','primary')}</div>`,
+    null, {kicker:'Анализ показателя',wide:true,
+      foot:button('passport','Паспорт данных','db')+button('locate','Показать на схеме','flow'),
+      onReady(form) {
+        const choice = $('dataLocation');
+        const current = () => locations[choice.selectedIndex];
+        const show = () => {
+          const {n,d,k,p} = current();
+          const meta = [d.unit,d.period,d.source,d.sheet,d.column,d.owner].filter(Boolean);
+          $('fieldContext').innerHTML = `<div class="data-context">${chip(d)}
+            <small>${esc(p.name)} · ${k==='inputs'?'Вход':'Выход'}</small><strong>${esc(n.name)}</strong>
+            <p>${esc(n.transformation || 'Преобразование не описано')}</p>
+            ${meta.length ? '<small>'+esc(meta.join(' · '))+'</small>' : ''}</div>`;
+        };
+        choice.onchange = show;
+        show();
+        for (const btn of form.querySelectorAll('.data-actions button, #dialogFoot button')) btn.onclick = async () => {
+          const {n,d,k,p} = current(), action = btn.dataset.action;
+          $('dialog').close();
+          try {
+            if (action === 'passport') return forms.dataset(d.id);
+            if (action === 'locate') return visit(p.id,n.id);
+            if (action === 'simulate') return await scenario(n.id,d.id);
+            switchProcess(p.id);
+            Object.assign(state,{traceStart:n.id,traceData:d.id,traceSide:k,traceView:true,direction:action});
+            render();
+            diagram.centerOn(n.id);
+            await trace();
+          } catch (e) { toast(e.message); }
+        };
+      }
+    });
+}
+function traceSummary() {
+  const t = state.trace;
+  const hidden = [...t.used].filter(id => state.visibility[id] === 'hide');
+  const count = [...t.payloads.values()].filter(values => values.every(id => state.visibility[id] === 'hide')).length;
+  const issues = activeIssues().filter(i => t.nodes.has(i.nodeId) && (!i.dataId || t.used.has(i.dataId)));
+  return `<div class="route-status">
+    ${t.calculationError ? `<div class="issue-note">${esc(t.calculationError)}</div>` : ''}
+    ${hidden.length ? `<div class="issue-note">${t.reveal?'Временно показано':'Фильтр скрывает'} ${count?plural(count,['связь','связи','связей']):'часть данных'}. Данные · ${esc(ids(hidden).map(d=>d.name).join(', '))}
+    ${button('reveal-route',t.reveal ? 'Вернуть фильтры':'Показать на время','eye','small')}</div>` : ''}
+    ${issues.length ? `<button class="issue-note" data-action="diagnostics">${esc(issues[0].message)}<br>Проверить схему →</button>` : ''}
+    ${button('scenario','Что изменится','sliders','small')}
+  </div>`;
+}
+function issueMap() {
+  const byNode = new Map();
+  for (const issue of activeIssues()) {
+    if (issue.nodeId && (!byNode.has(issue.nodeId) || issue.level==='error'))
+      byNode.set(issue.nodeId,issue);
+  }
+  return byNode;
+}
 function renderDiagram() {
+  const visibility = Object.assign(Object.create(null), state.visibility);
+  if (state.trace?.reveal) for (const id of state.trace.used) delete visibility[id];
   diagram.render(proc(), state.project.datasets, {
     mode: state.mode,
     selection: state.selection,
-    visibility: state.visibility,
+    visibility,
+    issues: issueMap(),
     trace: state.trace,
   });
 }
@@ -334,8 +495,8 @@ function renderPanel() {
     details =
       prop('Тип блока', esc(kinds[item.kind])) +
       (item.bpmnType ? prop('Фигура', esc(notationById.get(item.bpmnType)?.name)) : '') +
-      prop('Входные данные', '<div class="chip-list">' + chips(item.inputs) + '</div>') +
-      prop('Выходные данные', '<div class="chip-list">' + chips(item.outputs) + '</div>') +
+      prop('Входные данные', '<div class="chip-list">' + fields(item.inputs,item.id,'inputs') + '</div>') +
+      prop('Выходные данные', '<div class="chip-list">' + fields(item.outputs,item.id,'outputs') + '</div>') +
       prop('Преобразование', '<p>' + esc(item.transformation || 'Описание пока не заполнено.') + '</p>');
     const section = proc().sections.find((x) => x.id === item.section);
     const child = state.project.processes.find((p) => p.id === item.childProcessId);
@@ -370,7 +531,7 @@ function renderPanel() {
       (item.condition
         ? prop('Условие перехода', '<p><code>' + esc(item.condition) + '</code></p>')
         : '') +
-      prop('Данные', '<div class="chip-list">' + chips(item.data) + '</div>') +
+      prop('Данные', '<div class="chip-list">' + fields(item.data,item.from || item.to || '', item.from ? 'outputs' : 'inputs') + '</div>') +
       prop(
         'Крепление',
         '<p>Потяните за точку на конце стрелки. Отпустите на границе блока для соединения или на поле для отсоединения.</p>',
@@ -437,8 +598,10 @@ function tracePanel() {
           )}</optgroup>`,
       )
       .join('')}</select></label>
-    <label class="field">Данные<select id="traceData">${options(data, state.traceData)}</select></label><label class="field">Направление<select id="traceDirection">${options(traceDirections, state.direction)}</select></label>${button('run-trace', 'Показать маршрут', 'route', 'primary')}
-    ${rows ? `<div class="trace-result-head"><strong>${plural(state.trace.steps.length, ['шаг', 'шага', 'шагов'])}</strong>
+    <label class="field">Данные<select id="traceData">${options(data, state.traceData)}</select></label><label class="field">Направление<select id="traceDirection">${options(traceDirections, state.direction)}</select></label>
+    ${start.n.inputs.includes(state.traceData) && start.n.outputs.includes(state.traceData) ? `<label class="field">Порт<select id="traceSide">${options([{id:'inputs',name:'Вход'},{id:'outputs',name:'Выход'}],state.traceSide,'Оба порта')}</select></label>` : ''}
+    ${button('run-trace', 'Показать маршрут', 'route', 'primary')}
+    ${rows ? `${traceSummary()}<div class="trace-result-head"><strong>${plural(state.trace.steps.length, ['шаг', 'шага', 'шагов'])}</strong>
       ${button('trace-report', 'Открыть в отдельном окне', 'external', 'small')}</div><ol class="trace-list">${rows}</ol>` : ''}`
   );
 }
@@ -455,17 +618,22 @@ async function trace() {
   const start = state.project.processes.find((p) => p.nodes.some((n) => n.id === state.traceStart));
   if (!start || !state.traceData) return;
   const token = ++state.traceToken;
-  const r = await api('trace', {
+  const [r] = await Promise.all([api('trace', {
     project: state.project,
     processId: start.id,
     nodeId: state.traceStart,
     dataId: state.traceData,
     direction: state.direction,
-  });
+    side: state.traceSide || undefined,
+    includeValues: state.project.datasets.some(d => d.calc),
+  }), ensureIssues().catch(() => {})]);
   if (token !== state.traceToken) return;
   const blocks = new Map(state.project.processes.flatMap(p => p.nodes.map(n => [n.id, { name: n.name, processName: p.name }])));
   const steps = r.steps.map((s, i) => ({ ...s, ...blocks.get(s.nodeId), number: i + 1 }));
   state.trace = { ...r, steps, numbers: new Map(steps.map(s => [s.nodeId, s.number])),
+    byNode: new Map(steps.map(s => [s.nodeId, s])),
+    used: new Set(steps.flatMap(s => [...s.inputs, ...s.outputs])),
+    payloads: new Map([...r.edges, ...r.links].map((id,i) => [id, r.connections[i].data])),
     nodes: new Set(r.nodes), edges: new Set(r.edges), links: new Set(r.links) };
   renderPanel();
   renderDiagram();
@@ -643,7 +811,7 @@ async function wiki() {
   const configured = state.status.aiConfigured;
   const p = state.project;
   const text = configured
-    ? 'Генерация отправит текущую модель процессов и данных настроенному провайдеру ИИ. Результат можно скачать в Markdown.'
+    ? 'Провайдер ИИ получит описание модели, паспорта данных и правила. Строки реестров, журнал событий и история сценариев исключены. Проверьте содержимое описаний перед отправкой.'
     : 'Для генерации Wiki укажите адрес API и модель в настройках подключения.';
   function drawWiki() {
     const out = $('wikiText'),
@@ -673,7 +841,7 @@ async function wiki() {
   const downloadButton = button('wiki-download', 'Скачать Markdown', 'export', 'small');
   forms.modal(
     'Wiki проекта',
-    `<div class="notice">${text}</div>${button('wiki-settings', 'Настройки API', 'server', 'small')}${p.wiki?.text ? downloadButton : ''}<article id="wikiText" class="wiki-output"></article>`,
+    `<div class="notice">${text}</div>${p.wiki?.stale ? '<p id="oldWiki" class="issue-note">После генерации проект изменился. Проверьте актуальность Wiki.</p>' : ''}${button('wiki-settings', 'Настройки API', 'server', 'small')}${p.wiki?.text ? downloadButton : ''}<article id="wikiText" class="wiki-output"></article>`,
     configured
       ? async (f) => {
           const btn = f.querySelector('[type=submit]');
@@ -684,10 +852,11 @@ async function wiki() {
             if (state.project !== p || state.version !== version)
               throw new Error('Открытый проект изменился. Повторите генерацию для текущей модели.');
             change(() => {
-              p.wiki = { text: result.text, generatedAt: new Date().toISOString() };
+              p.wiki = { text: result.text, generatedAt: new Date().toISOString(), sourceRevision:state.revision };
             });
             if ($('dialog').open && $('wikiText')) {
               $('wikiText').replaceChildren();
+              $('oldWiki')?.remove();
               drawWiki();
               $('dialogFoot').innerHTML = downloadButton + button('close-dialog', 'Закрыть', 'check');
             } else toast('Wiki сохранена в проекте');
@@ -866,9 +1035,20 @@ const actions = {
   },
   'close-panel': () => (state.traceView ? closeTrace() : select(null, null)),
   diagram: closeTrace,
+  diagnostics: () => checkProject(),
+  'project-scenario': () => scenario(),
+  events: () => showEvents({project:state.project,forms,visit,change,toast}),
+  scenario: () => scenario(state.traceStart,state.traceData),
+  'reveal-route': () => {
+    state.trace.reveal = !state.trace.reveal;
+    renderPanel();
+    renderDiagram();
+    diagram.fit();
+  },
   trace: async () => {
     const n = state.selection?.kind === 'node' ? selected() : null;
     if (n) state.traceStart = n.id;
+    state.traceSide = null;
     state.traceView = true;
     render();
     await trace();
@@ -881,11 +1061,14 @@ const actions = {
     const report = {
       projectName: state.project.name, dataName: getData(state.traceData).name, startId: state.traceStart,
       direction: traceDirections.find(d => d.id === state.direction).name, steps, connections,
-      datasets: state.project.datasets.filter(d => used.has(d.id)).map(({ id, name, color }) => ({ id, name, color })),
+      datasets: state.project.datasets.filter(d => used.has(d.id)),
+      dataId:state.traceData, revision:state.revision, version:state.version,
+      readings:state.trace.readings, unsaved:state.saved!==state.version,
+      project:state.project, processes:state.project.processes, links:state.project.links, issues:state.issues,
     };
     const popup = window.open('/trace.html', '_blank', 'popup,width=1180,height=850,resizable=yes,scrollbars=yes');
     if (!popup) return toast('Разрешите всплывающие окна для OpenProcess и снова откройте маршрут.');
-    reportWindows.set(popup, report);
+    reportWindows.set(popup, structuredClone(report));
   },
   layout: async () => {
     const p = proc(),
@@ -939,7 +1122,8 @@ document.addEventListener('click', async (e) => {
   if (!b || b.disabled) return;
   try {
     if (b.dataset.bpmnType) return chooseType(b.dataset.bpmnType);
-    if (b.dataset.process) return switchProcess(b.dataset.process);
+    if (b.dataset.process) return switchProcess(b.dataset.process, state.traceView);
+    if (b.dataset.inspect) return inspectData(b.dataset.inspect, b.dataset.node, b.dataset.side);
     if (b.dataset.jump || b.dataset.traceJump) {
       switchProcess(b.dataset.jump || b.dataset.traceJump, !!b.dataset.traceJump);
       select('node', b.dataset.node);
@@ -952,6 +1136,7 @@ document.addEventListener('click', async (e) => {
       const id = b.dataset.visible;
       state.visibility[id] = { show: 'dim', dim: 'hide', hide: 'show' }[state.visibility[id] || 'show'];
       renderSidebar();
+      if (state.trace) { state.trace.reveal = false; renderPanel(); }
       renderDiagram();
       return;
     }
@@ -970,10 +1155,11 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('change', (e) => {
-  const name = { traceStart: 'traceStart', traceData: 'traceData', traceDirection: 'direction' }[
+  const name = { traceStart: 'traceStart', traceData: 'traceData', traceDirection: 'direction', traceSide:'traceSide' }[
     e.target.id
   ];
   if (name) {
+    if (name === 'traceStart' || name === 'traceData') state.traceSide = null;
     state[name] = e.target.value;
     state.trace = null;
     state.traceToken++;
@@ -1022,6 +1208,7 @@ $('file').onchange = async (e) => {
   }
 };
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     diagram.cancel();
     closeMenu();
@@ -1072,6 +1259,7 @@ async function init() {
       state.processId = proc().id;
       state.revision = r.revision;
       state.version++;
+      refreshIssues();
       render();
       await save();
       if (state.conflict && state.version === 1) {
@@ -1097,7 +1285,7 @@ setInterval(async () => {
     !state.project ||
     document.hidden ||
     !document.hasFocus() ||
-    $('dialog').open ||
+    document.querySelector('dialog[open]') ||
     diagram.drag ||
     state.busy ||
     state.conflict ||
@@ -1113,7 +1301,7 @@ setInterval(async () => {
       remote.project &&
       version === state.version &&
       revision === state.revision &&
-      !$('dialog').open &&
+      !document.querySelector('dialog[open]') &&
       !diagram.drag
     )
       accept(remote);

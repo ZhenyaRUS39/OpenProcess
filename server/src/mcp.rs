@@ -20,8 +20,10 @@ fn catalog() -> Value {
             json!({"project":{"type":"object"},"revision":{"type":"integer","minimum":0}}), &["project","revision"]),
         tool("get_process", "Блоки, стрелки и преобразования одного процесса.", json!({"processId":id}), &["processId"]),
         tool("trace_data", "Проследить набор данных до источников или потребителей через границы процессов.",
-            json!({"processId":id,"nodeId":id,"dataId":id,"direction":{"type":"string","enum":["upstream","downstream","both"]}}),
-            &["processId","nodeId","dataId","direction"])
+            json!({"processId":id,"nodeId":id,"dataId":id,"side":{"type":"string","enum":["inputs","outputs"]},"direction":{"type":"string","enum":["upstream","downstream","both"]}}),
+            &["processId","nodeId","dataId","direction"]),
+        tool("check_project", "Проверить модель, найти разрывы и затронутые результаты.", json!({}), &[]),
+        tool("simulate", "Сравнить исходные значения с черновым изменением правил без записи. В overrides передайте массив {dataId,calc}.", json!({"overrides":{"type":"array","items":{"type":"object","properties":{"dataId":id,"calc":{"type":"object"}},"required":["dataId","calc"]}}}), &[])
     ]})
 }
 
@@ -67,12 +69,17 @@ fn tool_result(name: &str, args: &Value, store: &Mutex<Store>) -> Result<Value, 
                 .cloned()
                 .ok_or("Процесс не найден.".into())
         }
-        "trace_data" => model::trace(
+        "check_project" => crate::diagnostics::analyze(project),
+        "simulate" => crate::scenario::calculate(
+            &json!({"project":project,"overrides":args.get("overrides").cloned().unwrap_or(json!([]))}),
+        ),
+        "trace_data" => model::trace_port(
             project,
             field("processId")?,
             field("nodeId")?,
             field("dataId")?,
             field("direction")?,
+            args["side"].as_str(),
         ),
         _ => Err("Неизвестный инструмент.".into()),
     }

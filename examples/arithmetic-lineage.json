@@ -4,33 +4,78 @@
   "datasets": [
     {
       "id": "value-a",
-      "name": "a = 5",
-      "color": "#426b9b"
+      "name": "a",
+      "color": "#426b9b",
+      "calc": {
+        "nodeId": "math-a",
+        "op": "source",
+        "value": 5
+      }
     },
     {
       "id": "value-b",
-      "name": "b = 7",
-      "color": "#426b9b"
+      "name": "b",
+      "color": "#426b9b",
+      "calc": {
+        "nodeId": "math-b",
+        "op": "sum",
+        "args": [
+          "value-a",
+          2
+        ]
+      }
     },
     {
       "id": "value-c",
-      "name": "c = 10",
-      "color": "#426b9b"
+      "name": "c",
+      "color": "#426b9b",
+      "calc": {
+        "nodeId": "math-c",
+        "op": "sum",
+        "args": [
+          "value-b",
+          3
+        ]
+      }
     },
     {
       "id": "value-d",
-      "name": "d = 20",
-      "color": "#426b9b"
+      "name": "d",
+      "color": "#426b9b",
+      "calc": {
+        "nodeId": "math-d",
+        "op": "multiply",
+        "args": [
+          "value-c",
+          2
+        ]
+      }
     },
     {
       "id": "value-e",
-      "name": "e = 6",
-      "color": "#aa652e"
+      "name": "e",
+      "color": "#aa652e",
+      "calc": {
+        "nodeId": "math-e",
+        "op": "subtract",
+        "args": [
+          "value-b",
+          1
+        ]
+      }
     },
     {
       "id": "value-f",
-      "name": "f = 26",
-      "color": "#397b72"
+      "name": "f",
+      "color": "#397b72",
+      "calc": {
+        "nodeId": "math-f",
+        "op": "sum",
+        "args": [
+          "value-d",
+          "value-e"
+        ]
+      }
     }
   ],
   "processes": [
@@ -53,7 +98,7 @@
           "outputs": [
             "value-a"
           ],
-          "transformation": "Исходный параметр a равен 5. Это единственное исходное число во всей схеме.",
+          "transformation": "Исходный пример. Исходный параметр a равен 5. Это единственное исходное число во всей схеме.",
           "rules": []
         },
         {
@@ -71,7 +116,7 @@
           "outputs": [
             "value-b"
           ],
-          "transformation": "b = a + 2 = 5 + 2 = 7. Значение b передаётся сразу в две ветви.",
+          "transformation": "Исходный пример. b = a + 2 = 5 + 2 = 7. Значение b передаётся сразу в две ветви.",
           "rules": [
             {
               "input": "value-a",
@@ -94,7 +139,7 @@
           "outputs": [
             "value-c"
           ],
-          "transformation": "Верхняя ветвь берёт b. c = b + 3 = 7 + 3 = 10.",
+          "transformation": "Исходный пример. Верхняя ветвь берёт b. c = b + 3 = 7 + 3 = 10.",
           "rules": [
             {
               "input": "value-b",
@@ -117,7 +162,7 @@
           "outputs": [
             "value-d"
           ],
-          "transformation": "d = c × 2 = 10 × 2 = 20. Это первое слагаемое итоговой суммы.",
+          "transformation": "Исходный пример. d = c × 2 = 10 × 2 = 20. Это первое слагаемое итоговой суммы.",
           "rules": [
             {
               "input": "value-c",
@@ -140,7 +185,7 @@
           "outputs": [
             "value-e"
           ],
-          "transformation": "Нижняя ветвь тоже использует b. e = b − 1 = 7 − 1 = 6. Это второе слагаемое итоговой суммы.",
+          "transformation": "Исходный пример. Нижняя ветвь тоже использует b. e = b − 1 = 7 − 1 = 6. Это второе слагаемое итоговой суммы.",
           "rules": [
             {
               "input": "value-b",
@@ -164,7 +209,7 @@
           "outputs": [
             "value-f"
           ],
-          "transformation": "f = d + e = 20 + 6 = 26. Подстановка до источника даёт f = (a + 2 + 3) × 2 + (a + 2 − 1) = 3a + 11. Если увеличить a с 5 до 6, верхнее слагаемое вырастет до 22, нижнее — до 7, а итог — до 29.",
+          "transformation": "Исходный пример. f = d + e = 20 + 6 = 26. Подстановка до источника даёт f = (a + 2 + 3) × 2 + (a + 2 − 1) = 3a + 11. Если увеличить a с 5 до 6, верхнее слагаемое вырастет до 22, нижнее — до 7, а итог — до 29.",
           "rules": [
             {
               "input": "value-d",

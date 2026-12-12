@@ -43,6 +43,32 @@ fn strings(values: &Value) -> BTreeSet<&str> {
 }
 
 #[test]
+fn a_chosen_port_does_not_cross_an_unrelated_same_name_port_or_constant() {
+    let mut doc = project();
+    doc["processes"][0]["nodes"][2]["outputs"] = json!(["a", "b", "d"]);
+    let run = |project: &Value, side| {
+        super::trace_port(project, "p", "split", "a", "upstream", Some(side)).unwrap()
+    };
+    assert_eq!(run(&doc, "outputs")["nodes"], json!(["split"]));
+    assert_eq!(run(&doc, "inputs")["nodes"], json!(["start", "split"]));
+    let split = &mut doc["processes"][0]["nodes"][2];
+    split["constants"] = json!(["b"]);
+    assert!(validate(&doc).is_err());
+    doc["processes"][0]["nodes"][2]
+        .as_object_mut()
+        .unwrap()
+        .remove("rules");
+    assert_eq!(
+        trace(&doc, "q", "end", "b", "upstream").unwrap()["nodes"],
+        json!(["split", "end"])
+    );
+    assert_eq!(
+        trace(&doc, "p", "start", "a", "downstream").unwrap()["links"],
+        json!([])
+    );
+}
+
+#[test]
 fn optional_wiki_requires_text_and_a_string_timestamp() {
     let mut doc = project();
     assert!(validate(&doc).is_ok());
@@ -70,10 +96,13 @@ fn targeted_trace_crosses_process_boundaries_without_sibling_routes() {
     );
     assert_eq!(strings(&result["edges"]), BTreeSet::from(["a1"]));
     assert_eq!(strings(&result["links"]), BTreeSet::from(["transfer"]));
-    assert_eq!(result["connections"], json!([
-        {"from":"start","to":"split","data":["a"]},
-        {"from":"split","to":"end","data":["b"]}
-    ]));
+    assert_eq!(
+        result["connections"],
+        json!([
+            {"from":"start","to":"split","data":["a"]},
+            {"from":"split","to":"end","data":["b"]}
+        ])
+    );
     let steps = result["steps"].as_array().unwrap();
     assert_eq!(
         steps

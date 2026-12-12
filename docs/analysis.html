@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenProcess 0.2.0 · Как проверить путь показателя</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:26px clamp(18px,5vw,76px) 60px;max-width:1420px;color:#242939;background:#f5f6fa;font:16px/1.55 "Segoe UI",sans-serif}
+header,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #dce0e9;padding-bottom:18px;margin-bottom:30px}header strong{font-size:19px}header strong::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:#5155ca;margin-right:8px}
+header small{color:#687086}a{color:#4548b1;text-underline-offset:3px}header a{margin-left:auto}h1{font-size:clamp(30px,4vw,52px);letter-spacing:-.04em;margin:0;line-height:1.15}
+nav{margin:26px 0 16px;gap:8px}nav a{padding:7px 14px;background:white;border:1px solid #d9dce7;border-radius:8px;text-decoration:none;font-weight:600}
+nav a[aria-current=true]{color:white;background:#5155ca;border-color:transparent}
+article{display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,2.45fr);gap:24px;background:white;border:1px solid #dce0e9;border-radius:16px;padding:clamp(16px,2vw,30px);margin-bottom:18px}
+article[hidden]{display:none}h2{line-height:1.22;font-size:23px;margin:5px 0 15px}p{max-width:84ch}article p{font-size:15px}b{font-weight:600}em{display:block;font-weight:600;color:#106554;font-style:normal;padding:10px 14px;background:#e5f6f1;border-radius:6px}img{display:block;width:100%;border:1px solid #e0e3ee;border-radius:8px}article a{align-self:start;cursor:zoom-in}
+footer{font-size:14px;color:#545c72;max-width:95ch}
+@media(max-width:850px){article{display:block}img{margin-top:14px}}
+@media print{nav,header a{display:none}article[hidden],article{display:block;break-inside:avoid}img{max-height:53vh;object-fit:contain}}
+</style>
+<header><strong>OpenProcess</strong><small>0.2.0 · Руководство по анализу данных</small><a href="https://github.com/ZhenyaRUS39/OpenProcess/releases/tag/v0.2.0">Версия для Windows ↗</a></header>
+<h1>Как проверить путь показателя</h1>
+<p>Начните с результата, найдите источник и проверьте последствия изменения в черновике. На этой странице — снимки учебных моделей. Нажмите на изображение, чтобы рассмотреть детали.</p>
+<nav><a href="#map">Карта процессов</a><a href="#steps">Параллельные ветви</a><a href="#check">Слабые места</a><a href="#change">Сценарий</a></nav>
+<article id="map"><div><h2>Из каких данных сложилось решение</h2>
+<p>В финансовом примере выберите выход «Решение комитета» и нажмите <b>Откуда поступило → Открыть в отдельном окне</b>.</p>
+<em>4 процесса · 31 шаг</em>
+<p>В списке над картой выберите «Потребность в финансировании». Останется 18 шагов. Для сравнения вернитесь к общей карте и выберите отклонение от бюджета.</p>
+<p>Дефицит в 3 млн ₽ относится к ближайшим платежам. Превышение на 5 млн ₽ относится к прогнозу стоимости всего объекта.</p></div>
+<a href="images/overview.png"><img src="images/overview.png" alt="Решение комитета и связи четырёх процессов"></a></article>
+<article id="steps"><div><h2>Один параметр меняет две ветви</h2>
+<p>Откройте пример «Простая арифметика». От выхода <b>f</b> перейдите к источникам. Нажмите «Пройти по шагам».</p>
+<em>a = 5 → b = 7 → f = 26</em>
+<p>От 7 верхняя ветвь идёт через 10 к 20. Нижняя вычитает 1 и получает 6. Обе выделяются на одном этапе, затем сходятся в сумме 26.</p>
+<p>Задайте в сценарии a = 6. Теперь ветви дают 22 и 7, вместе 29.</p></div>
+<a href="images/trace-report.png"><img src="images/trace-report.png" alt="Два одновременных шага на карте пути a"></a></article>
+<article id="check"><div><h2>Где прервалась передача</h2>
+<p>Если в каталоге скрыть <b>b</b>, с карты исчезнут две стрелки. «Показать на время» вернёт их без изменения фильтра.</p>
+<em>Скрытые данные сохраняют все 6 шагов</em>
+<p>Если отсоединить стрелку, откройте «Проверка». В замечании есть переход к причине и перечень затронутых результатов. Уточните источник или подтвердите намеренное исключение с пояснением.</p></div>
+<a href="images/diagnostics.png"><img src="images/diagnostics.png" alt="Замечания к схеме и связанные результаты"></a></article>
+<article id="change"><div><h2>Что изменит повторная строка А-11</h2>
+<p>В финансовом примере нажмите <b>Сценарий → Учесть повтор</b>. Повтор увеличит принятый объём работ за период с 12 до 13,2 млн ₽.</p>
+<em>Дефицит 3 → 4,2 млн ₽</em>
+<p>Остаток по договорам уменьшится на 1,2 млн ₽. Это компенсирует рост принятых работ. Прогноз останется равен 131 млн ₽.</p>
+<p>Закройте окно для отмены или укажите автора и основание, чтобы применить правила к общему проекту.</p></div>
+<a href="images/scenario.png"><img src="images/scenario.png" alt="Изменившиеся и неизменившиеся значения в черновике"></a></article>
+<footer>Карта отражает возможные пути. Для разбора фактических посещений используйте журнал событий. В примере приёмки бетона два посещения блока «Проверить готовность» по документу Б-17 записаны отдельно. Время в примере учебное. Вручную принятые решения не вычисляются по тексту.</footer>
+<script>
+function show() {
+  const cards=[...document.querySelectorAll('article')];
+  const active=cards.find(card=>'#'+card.id===location.hash)||cards[0];
+  for(const card of cards) card.hidden=card!==active;
+  for(const a of document.querySelectorAll('nav a')) a.setAttribute('aria-current',String(a.hash==='#'+active.id));
+}
+document.querySelector('nav').onclick=e=>{if(e.target.hash){e.preventDefault();history.replaceState(null,'',e.target.hash);show()}};
+addEventListener('hashchange',show);show();
+</script>
+</html>

@@ -5,137 +5,442 @@
     {
       "id": "fin-estimate",
       "name": "Базовая смета",
-      "color": "#5169a9"
+      "color": "#5169a9",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-budget-start",
+        "op": "source",
+        "value": 120
+      }
     },
     {
       "id": "fin-changes",
       "name": "Реестр изменений бюджета",
-      "color": "#5169a9"
+      "color": "#5169a9",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-record-change",
+        "op": "records",
+        "rows": [
+          {
+            "key": "ИЗ-06",
+            "value": 6,
+            "source": "СМ-Б, ред. 3 · 24 ноября"
+          },
+          {
+            "key": "ИЗ-07",
+            "value": 2,
+            "source": "СМ-Б, ред. 3",
+            "included": false,
+            "reason": "Нет даты утверждения"
+          }
+        ]
+      }
     },
     {
       "id": "fin-limit",
       "name": "Лимит бюджета",
-      "color": "#5169a9"
+      "color": "#5169a9",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-budget",
+        "op": "sum",
+        "args": [
+          "fin-estimate",
+          "fin-changes"
+        ]
+      }
     },
     {
       "id": "fin-contracts",
       "name": "Подписанные договоры",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-register",
+        "op": "records",
+        "rows": [
+          {
+            "key": "Д-17",
+            "value": 64,
+            "source": "Договор Д-17"
+          },
+          {
+            "key": "Д-21",
+            "value": 32,
+            "source": "Договор Д-21"
+          }
+        ]
+      }
     },
     {
       "id": "fin-amend",
       "name": "Допсоглашения",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-register",
+        "op": "source",
+        "value": 4
+      }
     },
     {
       "id": "fin-obligation",
       "name": "Договорные обязательства",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-commit",
+        "op": "sum",
+        "args": [
+          "fin-contracts",
+          "fin-amend"
+        ]
+      }
     },
     {
       "id": "fin-acts",
       "name": "Реестр актов за месяц",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-acts-in",
+        "op": "records",
+        "rows": [
+          {
+            "key": "Д-17 / А-11 / 1 / Б",
+            "value": 6,
+            "source": "А-11 · ред. 1 · строка 1"
+          },
+          {
+            "key": "Д-17 / А-11 / 2 / Б",
+            "value": 1.2,
+            "source": "А-11 · ред. 1 · строка 2"
+          },
+          {
+            "key": "Д-17 / А-11 / 2 / Б",
+            "value": 1.2,
+            "source": "А-11 · ред. 1 · строка 3"
+          },
+          {
+            "key": "Д-21 / А-12 / 1 / Б",
+            "value": 4.8,
+            "source": "А-12 · ред. 1 · строка 1"
+          }
+        ]
+      }
     },
     {
       "id": "fin-log",
       "name": "Ведомость объёмов ПТО",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-pto",
+        "op": "records",
+        "rows": [
+          {
+            "key": "Д-17 / А-11 / 1 / Б",
+            "value": 6,
+            "source": "Журнал замеров · 500 м³"
+          },
+          {
+            "key": "Д-17 / А-11 / 2 / Б",
+            "value": 1.2,
+            "source": "Журнал замеров · 100 м³"
+          },
+          {
+            "key": "Д-21 / А-12 / 1 / Б",
+            "value": 4.8,
+            "source": "Журнал замеров · 400 м³"
+          }
+        ]
+      }
     },
     {
       "id": "fin-checked",
       "name": "Сверенные строки актов",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-check",
+        "op": "join",
+        "args": [
+          "fin-acts",
+          "fin-log"
+        ],
+        "refs": [
+          "fin-obligation"
+        ],
+        "verifyAmount": true,
+        "note": "Каждая позиция сопоставляется с ведомостью ПТО по ключу и сумме. Договоры служат справкой. Объёмы и расценки сверяет специалист."
+      }
     },
     {
       "id": "fin-repeat",
       "name": "Строки на уточнение",
-      "color": "#a15e58"
+      "color": "#a15e58",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-gate",
+        "op": "duplicates",
+        "args": [
+          "fin-checked"
+        ]
+      }
     },
     {
       "id": "fin-cleared",
       "name": "Акты без дублей",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-fix",
+        "op": "dedup",
+        "args": [
+          "fin-acts",
+          "fin-repeat"
+        ],
+        "deduplicate": true,
+        "note": "Ключ объединяет договор, акт, позицию и участок. ПТО подтвердил 100 м³ по второй позиции А-11. Оригинал реестра сохраняет обе строки."
+      }
     },
     {
       "id": "fin-period",
       "name": "Принято за ноябрь",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-cert",
+        "op": "group",
+        "args": [
+          "fin-cleared"
+        ],
+        "groupParts": 2,
+        "note": "Первые две части ключа задают договор и акт."
+      }
     },
     {
       "id": "fin-prior",
       "name": "Принято до ноября",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-prior-in",
+        "op": "records",
+        "rows": [
+          {
+            "key": "Д-17 / октябрь",
+            "value": 32,
+            "source": "Регистр октября"
+          },
+          {
+            "key": "Д-21 / октябрь",
+            "value": 16,
+            "source": "Регистр октября"
+          }
+        ]
+      }
     },
     {
       "id": "fin-actual",
       "name": "Принято накопительно",
-      "color": "#967440"
+      "color": "#967440",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-actual-out",
+        "op": "sum",
+        "args": [
+          "fin-prior",
+          "fin-period"
+        ]
+      }
     },
     {
       "id": "fin-bank",
       "name": "Банковская выписка",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-bank-in",
+        "op": "records",
+        "rows": [
+          {
+            "key": "Д-17 / октябрь",
+            "value": 27,
+            "source": "Выписка за октябрь"
+          },
+          {
+            "key": "Д-21 / октябрь",
+            "value": 13,
+            "source": "Выписка за октябрь"
+          },
+          {
+            "key": "Д-17 / А-11",
+            "value": 6,
+            "source": "П-11"
+          },
+          {
+            "key": "Д-21 / А-12",
+            "value": 4,
+            "source": "П-12"
+          }
+        ]
+      }
     },
     {
       "id": "fin-paid",
       "name": "Оплачено по актам",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-match",
+        "op": "join",
+        "args": [
+          "fin-bank",
+          "fin-accepted-lines"
+        ],
+        "note": "Платёж учитывается один раз, если договор и акт есть в ведомости. Стоимость работ не меняет ранее перечисленную сумму."
+      }
     },
     {
       "id": "fin-due",
       "name": "Долг по принятым работам",
-      "color": "#a15e58"
+      "color": "#a15e58",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-debt",
+        "op": "subtract",
+        "args": [
+          "fin-actual",
+          "fin-paid"
+        ]
+      }
     },
     {
       "id": "fin-cash",
       "name": "Доступные средства",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-money",
+        "op": "source",
+        "value": 7
+      }
     },
     {
       "id": "fin-short",
       "name": "Потребность в финансировании",
-      "color": "#a15e58"
+      "color": "#a15e58",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-need",
+        "op": "shortfall",
+        "args": [
+          "fin-due",
+          "fin-cash"
+        ],
+        "note": "Потребность на 5 декабря равна непокрытой части долга. Из средств на счёте уже вычтен резерв."
+      }
     },
     {
       "id": "fin-schedule",
       "name": "Платёжный календарь",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "calc": {
+        "nodeId": "fin-calendar-out",
+        "op": "manual"
+      }
     },
     {
       "id": "fin-balance",
       "name": "Остаток по договорам",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-remaining-cost",
+        "op": "subtract",
+        "args": [
+          "fin-obligation",
+          "fin-actual"
+        ]
+      }
     },
     {
       "id": "fin-tender",
       "name": "Оценка незаконтрактованных работ",
-      "color": "#5169a9"
+      "color": "#5169a9",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-unlet",
+        "op": "source",
+        "value": 25
+      }
     },
     {
       "id": "fin-risk",
       "name": "Оценка открытых рисков",
-      "color": "#a15e58"
+      "color": "#a15e58",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-risks",
+        "op": "source",
+        "value": 6
+      }
     },
     {
       "id": "fin-forecast",
       "name": "Прогноз итоговой стоимости",
-      "color": "#875a92"
+      "color": "#875a92",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-eac",
+        "op": "sum",
+        "args": [
+          "fin-actual",
+          "fin-balance",
+          "fin-tender",
+          "fin-risk"
+        ],
+        "note": "Принятые работы и остаток по договорам вместе равны обязательствам. Изменения этих двух слагаемых при прежних договорах взаимно компенсируются."
+      }
     },
     {
       "id": "fin-delta",
       "name": "Отклонение от бюджета",
-      "color": "#a15e58"
+      "color": "#a15e58",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-variance",
+        "op": "subtract",
+        "args": [
+          "fin-forecast",
+          "fin-limit"
+        ]
+      }
     },
     {
       "id": "fin-decision",
       "name": "Решение комитета",
-      "color": "#875a92"
+      "color": "#875a92",
+      "calc": {
+        "nodeId": "fin-decision",
+        "op": "manual"
+      }
     },
     {
       "id": "fin-accepted-lines",
       "name": "Ведомость принятых актов",
-      "color": "#3e8577"
+      "color": "#3e8577",
+      "unit": "млн ₽",
+      "calc": {
+        "nodeId": "fin-actual-out",
+        "op": "merge",
+        "args": [
+          "fin-prior",
+          "fin-period"
+        ]
+      }
     }
   ],
   "processes": [

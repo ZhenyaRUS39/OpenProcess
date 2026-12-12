@@ -188,6 +188,12 @@ export class Diagram {
       { passive: false },
     );
     this.svg.addEventListener('keydown', (e) => {
+      const field=e.target.closest('[data-field],[data-issue],[data-payload]');
+      if (field && (e.key==='Enter' || e.key===' ')) {
+        e.preventDefault(); e.stopPropagation();
+        if (!e.repeat) this.inspect(field.dataset);
+        return;
+      }
       const disclosure=e.target.closest('[data-disclosure]');
       if (disclosure && (e.key==='Enter' || e.key===' ')) {
         e.preventDefault(); e.stopPropagation();
@@ -481,6 +487,25 @@ export class Diagram {
       shorten(s.name, b.w - 57, 12, true),
     );
   }
+  // Diagnostics may finish while a keyboard user is on a port. Leave the scene and its focus intact.
+  updateIssues(issues) {
+    this.options.issues = issues;
+    for (const g of this.scene.querySelectorAll('.op-node')) {
+      const box = this.boxes.get(g.dataset.id);
+      if (!box) continue;
+      g.querySelector('.op-issue')?.remove();
+      this.drawIssue(g,box);
+    }
+  }
+  drawIssue(g,b) {
+    const issue = this.options.issues?.get(b.node.id);
+    if (!issue) return;
+    const badge = el('g',{class:'op-issue',role:'button',tabindex:0,'data-issue':issue.id,
+      'aria-label':issue.message,transform:'translate('+(W-45)+' '+(b.symbol ? b.panelY : 13)+')'},g);
+    el('title',{},badge,issue.message);
+    el('circle',{r:10,fill:issue.level==='error'?'#ba3347':'#a45510'},badge);
+    el('text',{y:4,'text-anchor':'middle'},badge,'!');
+  }
   drawNode(parent, b) {
     const n = b.node,
       c = color(n.color, colors[n.kind] || colors.step);
@@ -529,6 +554,7 @@ export class Diagram {
       el('text', { y:4,'text-anchor':'middle' }, badge, String(number));
       el('title', {}, badge, 'Шаг ' + number);
     }
+    this.drawIssue(g,b);
     for (const group of b.groups) {
       const label=group.field==='inputs'?'Вход':'Выход';
       const count=group.count===group.visible?String(group.count):group.visible+' / '+group.count;
@@ -541,7 +567,13 @@ export class Diagram {
       el('text',{x:W-25,y:15,'text-anchor':'end',class:'op-io-count'},toggle,count);
       group.items.forEach(({item,muted},i)=>{
         const y=group.y+35+i*18;
-        const row=el('g',{opacity:muted ? .36 : 1},g);
+        const step = this.options.trace?.byNode?.get(n.id);
+        const active = step?.[group.field].includes(item.id);
+        const row=el('g',{opacity:muted || (step && !active) ? .36 : 1, class:'op-data-field'+(active?' active':''),
+          'data-field':item.id,'data-owner':n.id,'data-side':group.field,role:'button',tabindex:0,
+          'aria-label':label+' · '+item.name},g);
+        el('title',{},row,item.name+' · Проследить данные');
+        el('rect',{x:18,y:y-13,width:W-30,height:17,rx:4,fill:'transparent'},row);
         el('circle',{cx:30,cy:y-4.5,r:3.5,fill:color(item.color,'#8794a4')},row);
         el('text',{x:42,y,class:'op-data-value'},row,shorten(item.name,W-54,13));
       });
@@ -650,9 +682,11 @@ export class Diagram {
     };
   }
   drawEdge(layer, labels, r, previous, usedLabels) {
-    const { edge, ids } = r;
+    const { edge } = r;
+    const traced = this.options.trace?.payloads?.get(edge.id);
+    const ids = traced ? r.ids.filter(id => traced.includes(id)) : r.ids;
     const c = color(edge.color, '#73839a'),
-      isTrace = this.options.trace?.edges?.has(edge.id);
+      isTrace = this.options.trace?.edges?.has(edge.id) && ids.length;
     const selected = this.isSelected('edge', edge.id),
       ink = selected ? '#4c5ed5' : isTrace ? '#545fc3' : c;
     const width = clamp(Number(edge.width) || 2, 1, 12);
@@ -809,6 +843,8 @@ export class Diagram {
     });
     if (abbreviated) {
       const y = spot.y + 14.7 + nameLines.length*15;
+      el('rect', {x:spot.x,y:y-13,width:w,height:17,fill:'transparent','data-payload':edge.id,
+        'data-field':ids[0],role:'button',tabindex:0,'aria-label':payload},group);
       el('circle', {cx:spot.x+8, cy:y-4.2, r:2.8, fill:color(this.data.get(ids[0]).color,c)}, group);
       el('text', {x:spot.x+15, y, class:'op-edge-caption'}, group, abbreviated);
     }
@@ -896,6 +932,10 @@ export class Diagram {
     this.draw();
     this.cb.connect?.(source.id, id, source.port, port);
   }
+  inspect({field,owner,side,issue,payload}) {
+    if (issue) this.cb.issue?.(issue);
+    else this.cb.inspect?.(field,owner,side,payload);
+  }
   down(e) {
     if (!this.process || this.drag || e.button > 1) return;
     const target = e.target.closest('[data-kind]'),
@@ -934,6 +974,8 @@ export class Diagram {
     } else if (mode === 'select' && e.shiftKey) state = { type: 'marquee' };
     else state = { type: 'pan', origin: { ...this.view }, clear: true };
     if (!state) return;
+    if (mode === 'select' && ['move','select'].includes(state.type))
+      state.fieldTarget = e.target.closest('[data-field],[data-issue]')?.dataset;
     e.preventDefault();
     this.drag = { ...state, local, p, pointerId: e.pointerId };
     this.svg.setPointerCapture(e.pointerId);
@@ -1068,6 +1110,11 @@ export class Diagram {
       this.pending = null;
       this.cb.select?.(null, null);
     } else if (!d.moved && ['move', 'select'].includes(d.type)) {
+      if (d.fieldTarget) {
+        this.lastClick = null;
+        this.inspect(d.fieldTarget);
+        return;
+      }
       const kind = d.kind,
         now = e.timeStamp;
       if (kind === 'node' && this.options.selection?.kind === 'nodes') this.cb.select?.(kind, d.id);

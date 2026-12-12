@@ -1,6 +1,11 @@
 {
   "version": 1,
   "name": "Корпус Б · Приёмка бетонных работ",
+  "events": [
+    { "caseId": "Б-17", "nodeId": "qc-review", "inputVersion": "АСР-17 / 1", "status": "returned", "arrived": "2026-11-05T08:00:00+02:00", "started": "2026-11-05T08:20:00+02:00", "finished": "2026-11-05T08:35:00+02:00", "note": "В акте одна подпись из двух. Открыто замечание З-17.", "demo": true },
+    { "caseId": "Б-17", "nodeId": "qc-correct", "inputVersion": "З-17 / 1", "status": "done", "arrived": "2026-11-05T08:35:00+02:00", "started": "2026-11-05T10:15:00+02:00", "finished": "2026-11-05T10:40:00+02:00", "note": "ПТО получило вторую подпись и передало исправленный акт.", "demo": true },
+    { "caseId": "Б-17", "nodeId": "qc-review", "inputVersion": "АСР-17 / 2", "status": "done", "arrived": "2026-11-05T10:40:00+02:00", "started": "2026-11-05T10:45:00+02:00", "finished": "2026-11-05T10:55:00+02:00", "note": "Проверены обе подписи. Замечание З-17 закрыто.", "demo": true }
+  ],
   "datasets": [
     {
       "id": "qc-drawing",

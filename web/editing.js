@@ -8,9 +8,11 @@ export function attachPayload(proc, edge) {
 }
 export function applyNode(project, proc, node, fields) {
   Object.assign(node, fields);
+  if (node.constants) node.constants = node.constants.filter(id => node.outputs.includes(id));
+  if (node.externalInputs) node.externalInputs = node.externalInputs.filter(e => node.inputs.includes(e.dataId));
   if (node.rules)
     node.rules = node.rules.filter(
-      (r) => node.inputs.includes(r.input) && node.outputs.includes(r.output),
+      (r) => node.inputs.includes(r.input) && node.outputs.includes(r.output) && !node.constants?.includes(r.output),
     );
   for (const edge of proc.edges) {
     if (edge.from === node.id) edge.data = edge.data.filter((d) => node.outputs.includes(d));
@@ -43,6 +45,8 @@ export function removeEntity(project, proc, kind, id) {
       for (const n of p.nodes) {
         n.inputs = without(n.inputs, id);
         n.outputs = without(n.outputs, id);
+        if (n.constants) n.constants = without(n.constants,id);
+        if (n.externalInputs) n.externalInputs = n.externalInputs.filter(e=>e.dataId!==id);
         if (n.rules) n.rules = n.rules.filter((r) => r.input !== id && r.output !== id);
       }
       for (const e of p.edges) e.data = without(e.data, id);

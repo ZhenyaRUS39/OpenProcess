@@ -155,9 +155,40 @@ pub fn validate(project: &Value) -> Checked<()> {
         string(wiki, "text")?;
         field(wiki, "generatedAt")?;
     }
+    if project.get("events").is_some() {
+        for event in array(project, "events")? {
+            for key in [
+                "caseId",
+                "nodeId",
+                "inputVersion",
+                "arrived",
+                "started",
+                "finished",
+                "note",
+            ] {
+                string(event, key)?;
+            }
+            choice(event, "status", &["done", "returned", "rejected"])?;
+        }
+    }
     let mut registry = HashSet::new();
     for item in array(project, "datasets")? {
-        optional_text(item, &["sourceId"])?;
+        optional_text(
+            item,
+            &[
+                "sourceId",
+                "unit",
+                "valueType",
+                "grain",
+                "period",
+                "owner",
+                "keyField",
+                "source",
+                "sheet",
+                "column",
+                "sourceVersion",
+            ],
+        )?;
         unique_id(item, &mut registry)?;
         string(item, "name")?;
         hex_color(item)?;
@@ -221,8 +252,26 @@ pub fn validate(project: &Value) -> Checked<()> {
             }
             let inputs = data_ids(node, "inputs", &registry)?;
             let outputs = data_ids(node, "outputs", &registry)?;
+            if node.get("constants").is_some() {
+                endpoint_data(node, "outputs", &data_ids(node, "constants", &registry)?)?;
+            }
+            if node.get("externalInputs").is_some() {
+                let mut named = HashSet::new();
+                for ext in array(node, "externalInputs")? {
+                    let input = string(ext, "dataId")?;
+                    string(ext, "supplier")?;
+                    if !inputs.contains(&input) || !named.insert(input) {
+                        return Err(format!("У блока «{id}» неверный внешний вход «{input}»."));
+                    }
+                }
+            }
             if node.get("rules").is_some() {
                 for rule in array(node, "rules")? {
+                    if carries(node, "constants", string(rule, "output")?) {
+                        return Err(format!(
+                            "У блока «{id}» константа не может зависеть от входа."
+                        ));
+                    }
                     if !inputs.contains(&string(rule, "input")?)
                         || !outputs.contains(&string(rule, "output")?)
                     {
@@ -237,6 +286,14 @@ pub fn validate(project: &Value) -> Checked<()> {
             let id = unique_id(edge, &mut entity_ids)?;
             optional_text(edge, &["sourceId", "name", "condition", "description"])?;
             let data = data_ids(edge, "data", &registry)?;
+            if edge
+                .get("controlOnly")
+                .is_some_and(|v| !v.is_boolean() || (v == true && !data.is_empty()))
+            {
+                return Err(format!(
+                    "Управляющая стрелка «{id}» не может передавать данные."
+                ));
+            }
             hex_color(edge)?;
             choice(edge, "style", &["orthogonal", "straight", "curve"])?;
             if !edge["width"]
@@ -415,12 +472,24 @@ struct Route<'a> {
     link: bool,
 }
 
+#[cfg(test)]
 pub fn trace(
     project: &Value,
     process_id: &str,
     node_id: &str,
     data_id: &str,
     direction: &str,
+) -> Checked<Value> {
+    trace_port(project, process_id, node_id, data_id, direction, None)
+}
+
+pub fn trace_port(
+    project: &Value,
+    process_id: &str,
+    node_id: &str,
+    data_id: &str,
+    direction: &str,
+    seed_side: Option<&str>,
 ) -> Checked<Value> {
     validate(project)?;
     if !["both", "upstream", "downstream"].contains(&direction) {
@@ -441,7 +510,10 @@ pub fn trace(
     if nodes[seed].0 != process_id {
         return Err("Выбранный блок принадлежит другому процессу.".into());
     }
-    if !carries(nodes[seed].1, "inputs", data_id) && !carries(nodes[seed].1, "outputs", data_id) {
+    if !["inputs", "outputs"]
+        .iter()
+        .any(|&side| seed_side.is_none_or(|s| s == side) && carries(nodes[seed].1, side, data_id))
+    {
         return Err("Выберите входные или выходные данные этого блока.".into());
     }
     let mut routes = Vec::new();
@@ -485,7 +557,7 @@ pub fn trace(
         let mut queue = VecDeque::new();
         let mut seen = HashSet::new();
         for (output, side) in [(false, "inputs"), (true, "outputs")] {
-            if carries(nodes[seed].1, side, data_id) {
+            if seed_side.is_none_or(|s| s == side) && carries(nodes[seed].1, side, data_id) {
                 queue.push_back((seed, output, data_id));
             }
         }
@@ -512,6 +584,8 @@ pub fn trace(
                         queue.push_back((if forward { edge.to } else { edge.from }, !output, data));
                     }
                 }
+            } else if output && carries(node, "constants", data) {
+                continue;
             } else if let Some(rules) = node["rules"].as_array() {
                 let (source, target) = if forward {
                     ("input", "output")
@@ -526,6 +600,9 @@ pub fn trace(
             } else {
                 let targets = if forward { "outputs" } else { "inputs" };
                 for next in array(node, targets)? {
+                    if forward && carries(node, "constants", next.as_str().unwrap()) {
+                        continue;
+                    }
                     queue.push_back((idx, !output, next.as_str().unwrap()));
                 }
             }
@@ -562,16 +639,20 @@ pub fn trace(
         .iter()
         .map(|(&i, values)| {
             let route = &routes[i];
-            let data: Vec<_> = route.data.iter()
+            let data: Vec<_> = route
+                .data
+                .iter()
                 .filter(|v| values.contains(v.as_str().unwrap()))
                 .collect();
             json!({"from":nodes[route.from].1["id"], "to":nodes[route.to].1["id"], "data":data})
         })
         .collect();
     let (links, edges): (Vec<_>, Vec<_>) = used.keys().map(|&i| &routes[i]).partition(|r| r.link);
-    Ok(json!({"nodes":result_nodes, "steps":steps, "connections":connections,
+    Ok(
+        json!({"nodes":result_nodes, "steps":steps, "connections":connections,
         "edges":edges.into_iter().map(|r|r.id).collect::<Vec<_>>(),
-        "links":links.into_iter().map(|r|r.id).collect::<Vec<_>>()}))
+        "links":links.into_iter().map(|r|r.id).collect::<Vec<_>>()}),
+    )
 }
 
 #[cfg(test)]

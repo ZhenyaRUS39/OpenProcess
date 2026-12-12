@@ -2,6 +2,7 @@ import { icon, esc, safeColor, button, tool, options, checked, dataChecks } from
 import { palette, uid, blankProcess, newNode, newEdge } from './seed.js';
 import { removeEntity, applyNode, attachPayload } from './editing.js';
 import { notation, notationById } from './bpmn.js';
+import { passportMarkup, setupPassport, readPassport } from './passport.js';
 
 export const kinds = { step: 'Операция', input: 'Вход в процесс', output: 'Выход из процесса' };
 const field = (label, control) => `<label class="field">${label}${control}</label>`;
@@ -114,10 +115,15 @@ export function makeForms(ctx) {
       <details ${n.rules ? 'open' : ''}><summary>Зависимости выходов от входов</summary>
       <div class="rules"><label><input name="manual" type="checkbox" ${n.rules ? 'checked' : ''}> Задать зависимости для каждого выхода</label>
       <p class="field-note">По умолчанию каждый выход зависит от всех входов блока.</p><div id="rulesBox"></div></div></details>
+      <details><summary>Внешние входы и константы</summary><div id="endpoints"></div></details>
+      <div id="impactNote" aria-live="polite"></div>
       <details><summary>Оформление</summary><div class="form-grid prop">${colorField(n.color, 'color', 'Цвет типа блока')}${colorField(n.fill || '#ffffff', 'fill', 'Заливка блока')}</div>
       ${field('Фигура', select('bpmnType', notation, n.bpmnType, 'Карточка данных'))}
       <div id="cardShape">${field('Форма карточки', select('shape', shapeList, n.shape))}</div></details>`;
     const rules = new Set((n.rules || []).map((r) => JSON.stringify([r.input, r.output])));
+    const roles = new Map((n.rules || []).map(r => [JSON.stringify([r.input,r.output]),r.role]));
+    const constants = new Set(n.constants || []);
+    const suppliers = new Map((n.externalInputs || []).map(e => [e.dataId,e.supplier]));
     modal(
       original ? 'Свойства блока' : type?.name || 'Новый блок',
       html,
@@ -133,6 +139,11 @@ export function makeForms(ctx) {
           outputs: checked(f, 'outputs'),
           transformation: value(f, 'transformation'),
         };
+        data.constants = data.outputs.filter(id => constants.has(id));
+        data.externalInputs = data.inputs.filter(id => suppliers.get(id)?.trim())
+          .map(dataId => ({dataId,supplier:suppliers.get(dataId).trim()}));
+        if (f.querySelector('#impactNote input')?.checked === false)
+          throw new Error('Подтвердите изменения связанных данных.');
         ctx.change(() => {
           if (!original) proc.nodes.push(n);
           if (value(f, 'bpmnType')) data.bpmnType = value(f, 'bpmnType');
@@ -142,8 +153,11 @@ export function makeForms(ctx) {
             data.rules = Array.from(rules, (k) => JSON.parse(k)).map(([input, output]) => ({
               input,
               output,
+              ...(roles.get(JSON.stringify([input,output])) ? {role:roles.get(JSON.stringify([input,output]))} : {}),
             }));
           applyNode(p, proc, n, data);
+          if (!n.constants.length) delete n.constants;
+          if (!n.externalInputs.length) delete n.externalInputs;
           if (!original && source) {
             const payload = source.outputs.filter((d) => n.inputs.includes(d));
             proc.edges.push(newEdge(source.id, n.id, payload));
@@ -164,13 +178,30 @@ export function makeForms(ctx) {
           const box = f.querySelector('#rulesBox');
           let activeOutput;
           const draw = () => {
+            const ins = new Set(checked(f, 'inputs')),
+              outs = new Set(checked(f, 'outputs'));
+            const inputs = p.datasets.filter(d => ins.has(d.id)), outputsAll = p.datasets.filter(d => outs.has(d.id));
+            f.querySelector('#endpoints').innerHTML = `<p class="field-note">Для внешнего входа заполните поставщика. Для входа из другого блока оставьте поле пустым.</p>
+              ${inputs.map(d => field(esc(d.name),`<input data-supplier="${esc(d.id)}" maxlength="300" placeholder="Поставщик или система" value="${esc(suppliers.get(d.id)||'')}">`)).join('')}
+              <b class="field-title">Константы</b><p class="field-note">Выбранные выходы не зависят от входов.</p>
+              ${dataChecks(outputsAll,[...constants],'constant')}`;
+            const losses = [];
+            for (const link of [...proc.edges,...p.links]) {
+              const from = link.fromNode ?? link.from, to = link.toNode ?? link.to;
+              if (from !== n.id && to !== n.id) continue;
+              const cut = link.data.filter(id => (from===n.id && (!outs.has(id) || (link.fromNode && value(f,'kind')!=='output'))) ||
+                (to===n.id && (!ins.has(id) || (link.toNode && value(f,'kind')!=='input'))));
+              if (!cut.length) continue;
+              const other = p.processes.flatMap(p=>p.nodes).find(x=>x.id===(from===n.id ? to : from));
+              losses.push(esc(other?.name || 'Свободный конец')+' · '+cut.map(id=>esc(p.datasets.find(d=>d.id===id)?.name)).join(', '));
+            }
+            f.querySelector('#impactNote').innerHTML = losses.length ? `<div class="issue-note"><b>Будет прекращена передача данных</b><p>${losses.join('<br>')}</p><label><input type="checkbox" required> Подтверждаю удаление этих связей</label></div>` : '';
+            for (const id of constants) outs.delete(id);
             box.hidden = !f.elements.manual.checked;
             if (box.hidden) {
               box.replaceChildren();
               return;
             }
-            const ins = new Set(checked(f, 'inputs')),
-              outs = new Set(checked(f, 'outputs'));
             if (!outs.has(activeOutput)) activeOutput = outs.values().next().value;
             if (!ins.size || !outs.size) {
               box.innerHTML = '<p class="muted">Выберите входные и выходные данные.</p>';
@@ -184,19 +215,30 @@ export function makeForms(ctx) {
                 .filter((d) => ins.has(d.id))
                 .map((d) => {
                   const key = JSON.stringify([d.id, activeOutput]);
-                  return `<label><input type="checkbox" data-rule="${esc(key)}" ${rules.has(key) ? 'checked' : ''}>${esc(d.name)}</label>`;
+                  return `<div class="rule-line"><label><input type="checkbox" data-rule="${esc(key)}" ${rules.has(key) ? 'checked' : ''}>${esc(d.name)}</label>
+                    <select aria-label="Роль · ${esc(d.name)}" data-role="${esc(key)}" ${rules.has(key)?'':'disabled'}>${options(entries({value:'Значение',filter:'Отбор',key:'Ключ'}),roles.get(key)||'value')}</select></div>`;
                 })
                 .join('') +
               '</div>';
+          };
+          f.querySelector('#endpoints').oninput = e => {
+            if (e.target.dataset.supplier) suppliers.set(e.target.dataset.supplier,e.target.value);
           };
           body.onchange = (e) => {
             if (e.target.dataset.rule) {
               if (e.target.checked) rules.add(e.target.dataset.rule);
               else rules.delete(e.target.dataset.rule);
+              e.target.closest('.rule-line').querySelector('select').disabled = !e.target.checked;
+            } else if (e.target.dataset.role) {
+              roles.set(e.target.dataset.role,e.target.value);
+            } else if (e.target.name === 'constant') {
+              if (e.target.checked) constants.add(e.target.value);
+              else constants.delete(e.target.value);
+              draw();
             } else if (e.target.name === 'ruleOutput') {
               activeOutput = e.target.value;
               draw();
-            } else if (['inputs', 'outputs', 'manual'].includes(e.target.name)) draw();
+            } else if (['inputs', 'outputs', 'manual','kind'].includes(e.target.name)) draw();
           };
           draw();
         },
@@ -222,6 +264,7 @@ export function makeForms(ctx) {
       old ? 'Свойства стрелки' : 'Новая стрелка',
       `${field('Подпись стрелки', textInput('name', e.name || '', false))}<div class="form-grid">${ends}</div><b class="field-title">Передаваемые данные</b>${dataChecks(p.datasets, e.data)}
       <p class="field-note">Выбранные данные появятся на выходе источника и на входе получателя.</p>
+      <label><input type="checkbox" name="controlOnly" ${(e.controlOnly ?? ('sourceId' in e && proc.nodes.some(n=>n.id===e.from && 'bpmnElement' in n) && !e.data.length))?'checked':''}> Только порядок выполнения, без данных</label>
       <div class="form-grid">${field('Маршрут', select('style', styleList, e.style))}${field('Толщина линии', `<input type="number" name="width" min="1" max="10" step="1" required value="${esc(e.width)}">`)}</div>${colorField(e.color)}
       <details ${e.condition ? 'open' : ''}><summary>Условие перехода</summary>${field('Выражение', textArea('condition', e.condition || ''))}</details>`,
       (f) => {
@@ -233,6 +276,9 @@ export function makeForms(ctx) {
           color: value(f, 'color'),
           width: Number(value(f, 'width')),
         };
+        if (fields.data.length && f.elements.controlOnly.checked)
+          throw new Error('Для передачи данных снимите отметку «Только порядок выполнения».');
+        fields.controlOnly = f.elements.controlOnly.checked;
         for (const [k, offset] of [
           ['from', -60],
           ['to', 265],
@@ -264,14 +310,20 @@ export function makeForms(ctx) {
     const p = ctx.project(),
       old = p.datasets.find((d) => d.id === id),
       d = old || { id: uid('data'), name: '', color: palette[p.datasets.length % palette.length] };
+    let preview;
     modal(
       old ? 'Свойства данных' : 'Новые данные',
       nameField(d.name) +
-        colorField(d.color) +
+        colorField(d.color) + passportMarkup(d) +
         (old ? button('delete-dataset', 'Удалить из каталога', 'trash', 'small danger') : ''),
       (f) => {
         const name = required(f, 'name');
+        const props = readPassport(f,preview,d);
+        const projected = {...p, datasets:p.datasets.filter(x=>x!==d).concat({...d,...props,name})};
+        if (new Blob([JSON.stringify({project:projected,revision:0})]).size > 4*1024*1024-128)
+          throw new Error('После импорта модель превысит 4 МиБ. Сократите число строк.');
         ctx.change(() => {
+          Object.assign(d,props);
           d.name = name;
           d.color = value(f, 'color');
           if (!old) p.datasets.push(d);
@@ -279,7 +331,9 @@ export function makeForms(ctx) {
       },
       {
         kicker: 'Каталог данных',
+        wide: true,
         onReady: (f) => {
+          preview = setupPassport(f,d);
           const del = f.querySelector('[data-action="delete-dataset"]');
           if (del) del.onclick = () => confirmRemove('dataset', d.id, d.name);
         },

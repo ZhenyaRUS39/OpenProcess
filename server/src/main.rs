@@ -1,9 +1,11 @@
 mod bpmn_import;
+mod diagnostics;
 mod export;
 mod http;
 mod mcp;
 mod model;
 mod network;
+mod scenario;
 mod store;
 mod wiki;
 
@@ -127,7 +129,7 @@ impl App {
         let expected = match path {
             "/api/project" => "PUT",
             "/api/validate" | "/api/trace" | "/api/layout" | "/api/excel" | "/api/wiki"
-            | "/api/import-bpmn" => "POST",
+            | "/api/import-bpmn" | "/api/diagnostics" | "/api/scenario" => "POST",
             _ => return Err(Reply::error(404, "Адрес не найден.")),
         };
         if request.method != expected {
@@ -158,15 +160,30 @@ impl App {
                     .map_err(store::SaveError::reply)
             }
             "/api/validate" => Ok(Reply::json(200, &json!({"valid":true}))),
+            "/api/diagnostics" => Ok(Reply::json(
+                200,
+                &diagnostics::analyze(&data["project"]).map_err(invalid)?,
+            )),
+            "/api/scenario" => Ok(Reply::json(
+                200,
+                &scenario::calculate(&data).map_err(invalid)?,
+            )),
             "/api/trace" => {
-                let traced = model::trace(
+                let mut traced = model::trace_port(
                     &data["project"],
                     field(&data, "processId")?,
                     field(&data, "nodeId")?,
                     field(&data, "dataId")?,
                     field(&data, "direction")?,
+                    data["side"].as_str(),
                 )
                 .map_err(invalid)?;
+                if data["includeValues"] == true {
+                    match scenario::readings(&data["project"]) {
+                        Ok(values) => traced["readings"] = values,
+                        Err(error) => traced["calculationError"] = json!(error),
+                    }
+                }
                 Ok(Reply::json(200, &traced))
             }
             "/api/layout" => {
@@ -186,6 +203,16 @@ impl App {
             "/api/wiki" => {
                 if let Some(project) = data["project"].as_object_mut() {
                     project.remove("wiki");
+                    project.remove("events");
+                    project.remove("scenarioHistory");
+                    if let Some(items) = project.get_mut("datasets").and_then(Value::as_array_mut) {
+                        for item in items {
+                            if let Some(rule) = item.get_mut("calc").and_then(Value::as_object_mut)
+                            {
+                                rule.remove("rows");
+                            }
+                        }
+                    }
                 }
                 self.ai.generate(&data["project"])
             }
